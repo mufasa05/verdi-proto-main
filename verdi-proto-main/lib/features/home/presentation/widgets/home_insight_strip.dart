@@ -30,22 +30,45 @@ class HomeInsightStrip extends ConsumerWidget {
       platformHealthPercent: 99.8,
     );
 
-    return SizedBox(
-      height: 205,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, index) => _InsightCard(data: items[index]),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 900 && items.length <= 4;
+        if (isWide) {
+          return SizedBox(
+            height: 170,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  Expanded(
+                    child: _InsightCard(data: items[i], expandWidth: true),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
+        return SizedBox(
+          height: 178,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => _InsightCard(data: items[index]),
+          ),
+        );
+      },
     );
   }
 }
 
 class _InsightCard extends ConsumerWidget {
   final AiInsightItem data;
+  final bool expandWidth;
 
-  const _InsightCard({required this.data});
+  const _InsightCard({required this.data, this.expandWidth = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,12 +76,12 @@ class _InsightCard extends ConsumerWidget {
       onTap: () {
         ref.read(appStateProvider.notifier).setNavIndex(data.targetScreen.pageIndex);
       },
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 270,
+        width: expandWidth ? null : 265,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           color: data.color.withValues(alpha: 0.2),
           border: Border.all(color: data.color.withValues(alpha: 0.3)),
         ),
@@ -106,7 +129,7 @@ class _InsightCard extends ConsumerWidget {
 
             // Content
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -155,30 +178,30 @@ class _InsightCard extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     data.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
-                      height: 1.25,
+                      height: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     data.subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
-                      fontSize: 11,
+                      fontSize: 10.5,
                       color: Colors.white.withValues(alpha: 0.88),
-                      height: 1.3,
+                      height: 1.25,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Text(

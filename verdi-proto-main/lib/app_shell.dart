@@ -312,12 +312,14 @@ class _AppShellState extends ConsumerState<AppShell> {
                 body: IndexedStack(index: safeNavIndex, children: pages),
                 bottomNavigationBar: isFarmer
                     ? NavigationBar(
-                        selectedIndex: safeNavIndex == 11 ? 1 : 0,
+                        selectedIndex: safeNavIndex == 11 ? 1 : (safeNavIndex == 1 ? 2 : 0),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
                             _navigateTo(0); // Home
-                          } else {
+                          } else if (destIdx == 1) {
                             _navigateTo(11); // Farm Operations Hub
+                          } else {
+                            _navigateTo(1); // Marketplace
                           }
                         },
                         destinations: const [
@@ -329,7 +331,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                           NavigationDestination(
                             icon: Icon(Icons.agriculture_outlined),
                             selectedIcon: Icon(Icons.agriculture_rounded),
-                            label: 'Farm Operations Hub',
+                            label: 'Farm Ops Hub',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.storefront_outlined),
+                            selectedIcon: Icon(Icons.storefront_rounded),
+                            label: 'Marketplace',
                           ),
                         ],
                       )
@@ -390,9 +397,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final isHome = safeNavIndex == 0;
     final isFarmHub = safeNavIndex == 11;
+    final isMarketplace = safeNavIndex == 1;
 
     return Container(
-      height: 62,
+      height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: BoxDecoration(
         color: bgColor,
@@ -408,18 +416,18 @@ class _AppShellState extends ConsumerState<AppShell> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(7),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: const Color(0xFF16A34A),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  child: const Icon(Icons.eco_rounded, color: Colors.white, size: 18),
+                  child: const Icon(Icons.eco_rounded, color: Colors.white, size: 17),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 9),
                 Text(
                   'VERDI',
                   style: GoogleFonts.inter(
-                    fontSize: 17,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.w900,
                     color: textColor,
                     letterSpacing: -0.3,
@@ -444,9 +452,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             ),
           ),
-          const SizedBox(width: 28),
+          const SizedBox(width: 24),
 
-          // Restricted Two-View Navigation: Home & Farm Operations Hub Only
+          // Primary Navigation: Home, Farm Operations Hub & Marketplace
           _farmerNavTab(
             label: 'Home',
             icon: Icons.home_rounded,
@@ -462,7 +470,15 @@ class _AppShellState extends ConsumerState<AppShell> {
             isDark: isDark,
             onTap: () => _navigateTo(11),
           ),
-          if (!isHome && !isFarmHub) ...[
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Marketplace',
+            icon: Icons.storefront_rounded,
+            isSelected: isMarketplace,
+            isDark: isDark,
+            onTap: () => _navigateTo(1),
+          ),
+          if (!isHome && !isFarmHub && !isMarketplace) ...[
             const SizedBox(width: 12),
             TextButton.icon(
               onPressed: _goBack,

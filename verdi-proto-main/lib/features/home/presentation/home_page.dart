@@ -57,12 +57,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
+            constraints: const BoxConstraints(maxWidth: 1260),
             child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               padding: MediaQuery.of(context).size.width < 600
-                  ? const EdgeInsets.all(16)
-                  : const EdgeInsets.all(24),
+                  ? const EdgeInsets.all(14)
+                  : const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -75,14 +75,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                     location: MockAppData.location,
                     roleLabel: roleLabel,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
 
                   // ───────────────────────────────────────────────────────────
                   // TRANSPORTER FREIGHT MISSION CONTROL HERO (Transporter Only)
                   // ───────────────────────────────────────────────────────────
                   if (role == UserRole.transporter) ...[
                     const _TransporterHeroCommandBanner(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                   ],
 
                   // ───────────────────────────────────────────────────────────
@@ -94,9 +94,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     Icons.psychology_outlined,
                     const Color(0xFF7C3AED),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   HomeInsightStrip(role: role),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
 
                   // ───────────────────────────────────────────────────────────
                   // CARGO BIDDING & FREIGHT MATCH RADAR (Transporter Only)
@@ -108,9 +108,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                       Icons.radar,
                       const Color(0xFFF97316),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     const _CargoBiddingRadarSection(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                   ],
 
                   // ───────────────────────────────────────────────────────────
@@ -122,16 +122,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                     Icons.warning_amber_rounded,
                     const Color(0xFFDC2626),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   _PriorityQueueSection(role: role),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
 
                   // ───────────────────────────────────────────────────────────
                   // PRIMARY NAVIGATION CTA (Farmer Only)
                   // ───────────────────────────────────────────────────────────
                   if (role == UserRole.farmer) ...[
                     _buildFarmOperationsCta(ref),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 8),
                   ],
 
                   // ───────────────────────────────────────────────────────────
@@ -309,19 +309,19 @@ class _HomePageState extends ConsumerState<HomePage> {
           borderRadius: BorderRadius.circular(18),
           onTap: () => ref.read(appStateProvider.notifier).setNavIndex(11),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(9),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: const Icon(
                     Icons.agriculture_rounded,
                     color: Colors.white,
-                    size: 24,
+                    size: 22,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -332,16 +332,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                       Text(
                         'Open Farm Operations Hub',
                         style: GoogleFonts.inter(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         'Manage crops, irrigation, livestock, inputs & field logbooks',
                         style: GoogleFonts.inter(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           color: Colors.white.withValues(alpha: 0.88),
                         ),
                       ),
@@ -944,10 +944,10 @@ class _PriorityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
@@ -969,38 +969,38 @@ class _PriorityCard extends StatelessWidget {
             child: Text(
               badgeLabel,
               style: GoogleFonts.inter(
-                fontSize: 10,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w800,
                 color: badgeColor,
                 letterSpacing: 0.5,
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             title,
             style: GoogleFonts.inter(
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF0F172A),
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             subtitle,
             style: GoogleFonts.inter(
               fontSize: 11,
               color: const Color(0xFF64748B),
             ),
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            height: 32,
+            height: 30,
             child: ElevatedButton(
               onPressed: onTap,
               style: ElevatedButton.styleFrom(

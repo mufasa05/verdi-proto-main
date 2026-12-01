@@ -35,30 +35,32 @@ class HomeHeader extends ConsumerWidget {
     );
 
     final details = Column(
-      crossAxisAlignment: isNarrow ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      crossAxisAlignment: isNarrow
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
         Text(
           '$greeting, $farmerName',
           style: GoogleFonts.inter(
-            fontSize: isNarrow ? 20 : 22,
+            fontSize: isNarrow ? 18.5 : 20.5,
             fontWeight: FontWeight.w800,
             color: Colors.white,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           '$roleLabel dashboard • $location',
           style: GoogleFonts.inter(
             color: Colors.white.withValues(alpha: 0.92),
             fontWeight: FontWeight.w500,
-            fontSize: isNarrow ? 12 : 14,
+            fontSize: isNarrow ? 12 : 13,
           ),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         const _LiveClockWidget(),
       ],
     );
@@ -71,7 +73,9 @@ class HomeHeader extends ConsumerWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: () {
-          ref.read(appStateProvider.notifier).setNavIndex(VerdiScreen.aiCopilot.pageIndex);
+          ref
+              .read(appStateProvider.notifier)
+              .setNavIndex(VerdiScreen.aiCopilot.pageIndex);
         },
         child: Padding(
           padding: EdgeInsets.symmetric(
@@ -109,14 +113,17 @@ class HomeHeader extends ConsumerWidget {
     );
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrow ? 14 : 18,
+        vertical: isNarrow ? 12 : 13,
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFF16A34A), Color(0xFF0F766E)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: isNarrow
           ? Column(
@@ -124,10 +131,7 @@ class HomeHeader extends ConsumerWidget {
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    avatar,
-                    askVerdiButton,
-                  ],
+                  children: [avatar, askVerdiButton],
                 ),
                 const SizedBox(height: 10),
                 details,
