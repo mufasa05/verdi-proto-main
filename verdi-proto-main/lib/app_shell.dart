@@ -178,8 +178,32 @@ class _AppShellState extends ConsumerState<AppShell> {
           );
 
           final isDark = Theme.of(context).brightness == Brightness.dark;
+          final isFarmer = state.role == UserRole.farmer;
 
           if (isDesktop) {
+            if (isFarmer) {
+              return GlobalVoiceAgentOverlay(
+                child: PopScope(
+                  canPop: _navHistory.isEmpty && state.navIndex == 0,
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (didPop) return;
+                    _goBack();
+                  },
+                  child: Scaffold(
+                    backgroundColor: isDark ? const Color(0xFF070B12) : const Color(0xFFF8FAFC),
+                    body: Column(
+                      children: [
+                        _buildFarmerTopBar(context, safeNavIndex, alertCount, isDark),
+                        Expanded(
+                          child: IndexedStack(index: safeNavIndex, children: pages),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
             return GlobalVoiceAgentOverlay(
               child: Scaffold(
                 backgroundColor: isDark ? const Color(0xFF070B12) : const Color(0xFFF8FAFC),
@@ -208,17 +232,20 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: Scaffold(
                 key: _scaffoldKey,
                 appBar: AppBar(
+                  automaticallyImplyLeading: false,
                   leading: (state.navIndex != 0 || _navHistory.isNotEmpty)
                       ? IconButton(
                           icon: const Icon(Icons.arrow_back),
                           onPressed: _goBack,
                           tooltip: 'Go Back',
                         )
-                      : IconButton(
-                          icon: const Icon(Icons.menu),
-                          tooltip: 'All Modules',
-                          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                        ),
+                      : (isFarmer
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.menu),
+                              tooltip: 'All Modules',
+                              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                            )),
                   title: Text(
                     currentScreenTitle,
                     overflow: TextOverflow.ellipsis,
@@ -261,68 +288,508 @@ class _AppShellState extends ConsumerState<AppShell> {
                           ),
                       ],
                     ),
-                    if (state.navIndex != 0)
+                    if (isFarmer)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildFarmerProfileMenu(context, isDark),
+                      )
+                    else ...[
+                      if (state.navIndex != 0)
+                        IconButton(
+                          icon: const Icon(Icons.home_outlined),
+                          tooltip: 'Return to Home',
+                          onPressed: () => _navigateTo(0),
+                        ),
                       IconButton(
-                        icon: const Icon(Icons.home_outlined),
-                        tooltip: 'Return to Home',
-                        onPressed: () => _navigateTo(0),
+                        icon: const Icon(Icons.grid_view_outlined),
+                        tooltip: 'All Modules',
+                        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                       ),
-                    IconButton(
-                      icon: const Icon(Icons.grid_view_outlined),
-                      tooltip: 'All Modules',
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                    ),
+                    ],
                   ],
                 ),
-                drawer: Drawer(child: sidebar),
+                drawer: isFarmer ? null : Drawer(child: sidebar),
                 body: IndexedStack(index: safeNavIndex, children: pages),
-                bottomNavigationBar: NavigationBar(
-                  selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
-                  onDestinationSelected: (destIdx) {
-                    if (destIdx == 0) {
-                      _navigateTo(0); // Home
-                    } else if (destIdx == 1) {
-                      _navigateTo(defaultRoleScreenIndex); // Role Hub
-                    } else if (destIdx == 2) {
-                      _navigateTo(1); // Marketplace
-                    } else if (destIdx == 3) {
-                      _navigateTo(2); // Chats
-                    } else if (destIdx == 4) {
-                      _scaffoldKey.currentState?.openDrawer();
-                    }
-                  },
-                  destinations: [
-                    const NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home_rounded),
-                      label: 'Home',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(roleHubIcon),
-                      selectedIcon: Icon(roleHubSelectedIcon),
-                      label: roleHubLabel,
-                    ),
-                    const NavigationDestination(
-                      icon: Icon(Icons.storefront_outlined),
-                      selectedIcon: Icon(Icons.storefront_rounded),
-                      label: 'Market',
-                    ),
-                    const NavigationDestination(
-                      icon: Icon(Icons.chat_bubble_outline),
-                      selectedIcon: Icon(Icons.chat_bubble_rounded),
-                      label: 'Chats',
-                    ),
-                    const NavigationDestination(
-                      icon: Icon(Icons.grid_view_outlined),
-                      selectedIcon: Icon(Icons.grid_view_rounded),
-                      label: 'Modules',
-                    ),
-                  ],
-                ),
+                bottomNavigationBar: isFarmer
+                    ? NavigationBar(
+                        selectedIndex: safeNavIndex == 11 ? 1 : 0,
+                        onDestinationSelected: (destIdx) {
+                          if (destIdx == 0) {
+                            _navigateTo(0); // Home
+                          } else {
+                            _navigateTo(11); // Farm Operations Hub
+                          }
+                        },
+                        destinations: const [
+                          NavigationDestination(
+                            icon: Icon(Icons.home_outlined),
+                            selectedIcon: Icon(Icons.home_rounded),
+                            label: 'Home',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.agriculture_outlined),
+                            selectedIcon: Icon(Icons.agriculture_rounded),
+                            label: 'Farm Operations Hub',
+                          ),
+                        ],
+                      )
+                    : NavigationBar(
+                        selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
+                        onDestinationSelected: (destIdx) {
+                          if (destIdx == 0) {
+                            _navigateTo(0); // Home
+                          } else if (destIdx == 1) {
+                            _navigateTo(defaultRoleScreenIndex); // Role Hub
+                          } else if (destIdx == 2) {
+                            _navigateTo(1); // Marketplace
+                          } else if (destIdx == 3) {
+                            _navigateTo(2); // Chats
+                          } else if (destIdx == 4) {
+                            _scaffoldKey.currentState?.openDrawer();
+                          }
+                        },
+                        destinations: [
+                          const NavigationDestination(
+                            icon: Icon(Icons.home_outlined),
+                            selectedIcon: Icon(Icons.home_rounded),
+                            label: 'Home',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(roleHubIcon),
+                            selectedIcon: Icon(roleHubSelectedIcon),
+                            label: roleHubLabel,
+                          ),
+                          const NavigationDestination(
+                            icon: Icon(Icons.storefront_outlined),
+                            selectedIcon: Icon(Icons.storefront_rounded),
+                            label: 'Market',
+                          ),
+                          const NavigationDestination(
+                            icon: Icon(Icons.chat_bubble_outline),
+                            selectedIcon: Icon(Icons.chat_bubble_rounded),
+                            label: 'Chats',
+                          ),
+                          const NavigationDestination(
+                            icon: Icon(Icons.grid_view_outlined),
+                            selectedIcon: Icon(Icons.grid_view_rounded),
+                            label: 'Modules',
+                          ),
+                        ],
+                      ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildFarmerTopBar(BuildContext context, int safeNavIndex, int alertCount, bool isDark) {
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final isHome = safeNavIndex == 0;
+    final isFarmHub = safeNavIndex == 11;
+
+    return Container(
+      height: 62,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          // Brand
+          InkWell(
+            onTap: () => _navigateTo(0),
+            borderRadius: BorderRadius.circular(10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16A34A),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.eco_rounded, color: Colors.white, size: 18),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'VERDI',
+                  style: GoogleFonts.inter(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: textColor,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Farmer Console',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF16A34A),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 28),
+
+          // Restricted Two-View Navigation: Home & Farm Operations Hub Only
+          _farmerNavTab(
+            label: 'Home',
+            icon: Icons.home_rounded,
+            isSelected: isHome,
+            isDark: isDark,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Farm Operations Hub',
+            icon: Icons.agriculture_rounded,
+            isSelected: isFarmHub,
+            isDark: isDark,
+            onTap: () => _navigateTo(11),
+          ),
+          if (!isHome && !isFarmHub) ...[
+            const SizedBox(width: 12),
+            TextButton.icon(
+              onPressed: _goBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+              ),
+            ),
+          ],
+
+          const Spacer(),
+
+          // Notifications Bell
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                onPressed: () => _navigateTo(7),
+                icon: Icon(
+                  Icons.notifications_none_rounded,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                ),
+                tooltip: 'Notifications',
+              ),
+              if (alertCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white, width: 1.2),
+                    ),
+                    child: Text(
+                      '$alertCount',
+                      style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 10),
+
+          // Top-Right Profile & Settings Dropdown Menu
+          _buildFarmerProfileMenu(context, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _farmerNavTab({
+    required String label,
+    required IconData icon,
+    required bool isSelected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFF16A34A).withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? const Color(0xFF16A34A).withValues(alpha: 0.4) : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: isSelected
+                  ? const Color(0xFF16A34A)
+                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected
+                    ? const Color(0xFF16A34A)
+                    : (isDark ? Colors.white70 : const Color(0xFF334155)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFarmerProfileMenu(BuildContext context, bool isDark) {
+    final authState = ref.watch(authStateProvider);
+    final isDemo = ref.watch(isDemoModeProvider);
+    final user = authState.user;
+    final userName = user?.fullName ?? 'Farmer Operator';
+    final userEmail = user?.email ?? 'farmer@verdi.co';
+    final initials = userName
+        .split(' ')
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
+    return PopupMenuButton<String>(
+      tooltip: 'Account & Settings',
+      offset: const Offset(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (value == 'settings') {
+          _navigateTo(21);
+        } else if (value == 'support') {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: Row(
+                children: [
+                  const Icon(Icons.support_agent_rounded, color: Color(0xFF16A34A)),
+                  const SizedBox(width: 10),
+                  Text('Verdi Farmer Support', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16)),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Need assistance with your farm operations, irrigation telemetry, or market orders?',
+                    style: GoogleFonts.inter(fontSize: 13, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  const Row(
+                    children: [
+                      Icon(Icons.email_outlined, size: 16, color: Color(0xFF16A34A)),
+                      SizedBox(width: 8),
+                      Text('support@verdi.co', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: [
+                      Icon(Icons.phone_outlined, size: 16, color: Color(0xFF16A34A)),
+                      SizedBox(width: 8),
+                      Text('+263 78 323 7918', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
+        } else if (value == 'signout') {
+          ref.read(authStateProvider.notifier).signOut();
+        }
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.14),
+                    child: Text(
+                      initials.isEmpty ? 'F' : initials,
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF16A34A),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          userName,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          'Farmer • $userEmail',
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDemo
+                      ? const Color(0xFF16A34A).withValues(alpha: 0.10)
+                      : Colors.blue.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isDemo ? Icons.science_outlined : Icons.cloud_done_outlined,
+                      size: 13,
+                      color: isDemo ? const Color(0xFF16A34A) : Colors.blue.shade700,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isDemo ? 'Offline Demo Mode' : 'Live Network Connected',
+                      style: GoogleFonts.inter(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDemo ? const Color(0xFF16A34A) : Colors.blue.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'settings',
+          child: Row(
+            children: [
+              Icon(Icons.settings_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Settings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'support',
+          child: Row(
+            children: [
+              Icon(Icons.help_outline_rounded, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<String>(
+          value: 'signout',
+          child: Row(
+            children: [
+              Icon(Icons.logout_rounded, size: 18, color: Colors.red.shade600),
+              const SizedBox(width: 10),
+              Text(
+                'Sign Out',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.red.shade600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: const Color(0xFF16A34A),
+              child: Text(
+                initials.isEmpty ? 'F' : initials,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ],
+        ),
       ),
     );
   }

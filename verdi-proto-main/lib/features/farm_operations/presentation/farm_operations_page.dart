@@ -404,7 +404,7 @@ class _FarmOperationsPageState extends ConsumerState<FarmOperationsPage>
       body: Column(
         children: [
           // ── 1. Top Global Navigation Header ────────────────────────────
-          if (isDesktop) _buildTopHeader(context),
+          if (isDesktop && role != UserRole.farmer) _buildTopHeader(context),
 
           // ── 2. Photographic Panoramic Hero Banner ─────────────────────
           _buildHeroBanner(isDesktop: isDesktop),

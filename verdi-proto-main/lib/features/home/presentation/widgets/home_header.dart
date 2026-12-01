@@ -2,7 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../../state/agent_state.dart';
+import '../../../../core/enums/verdi_screen.dart';
+import '../../../../state/app_state.dart';
 
 class HomeHeader extends ConsumerWidget {
   final String greeting;
@@ -22,8 +23,6 @@ class HomeHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.of(context).size.width;
     final isNarrow = width < 480;
-    final agentState = ref.watch(agentProvider);
-    final agentNotifier = ref.read(agentProvider.notifier);
 
     const avatar = CircleAvatar(
       radius: 24,
@@ -64,45 +63,48 @@ class HomeHeader extends ConsumerWidget {
       ],
     );
 
-    final agentModeToggle = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: agentState.isAgentModeOn
-            ? const Color(0xFF22C55E).withOpacity(0.25)
-            : Colors.white.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: agentState.isAgentModeOn ? const Color(0xFF4ADE80) : Colors.white24,
+    final askVerdiButton = Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () {
+          ref.read(appStateProvider.notifier).setNavIndex(VerdiScreen.aiCopilot.pageIndex);
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isNarrow ? 12 : 16,
+            vertical: isNarrow ? 8 : 10,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome,
+                  color: Color(0xFF16A34A),
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Ask Verdi AI',
+                style: GoogleFonts.inter(
+                  color: const Color(0xFF0F172A),
+                  fontSize: isNarrow ? 12.5 : 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            agentState.isAgentModeOn ? Icons.record_voice_over : Icons.voice_over_off,
-            color: agentState.isAgentModeOn ? const Color(0xFF4ADE80) : Colors.white70,
-            size: 16,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            agentState.isAgentModeOn ? 'Agent ON' : 'Agent OFF',
-            style: GoogleFonts.inter(
-              color: Colors.white,
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Switch(
-            value: agentState.isAgentModeOn,
-            onChanged: (_) => agentNotifier.toggleAgentMode(),
-            activeColor: const Color(0xFF4ADE80),
-            activeTrackColor: const Color(0xFF15803D),
-            inactiveThumbColor: Colors.white70,
-            inactiveTrackColor: Colors.white24,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ],
       ),
     );
 
@@ -124,7 +126,7 @@ class HomeHeader extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     avatar,
-                    agentModeToggle,
+                    askVerdiButton,
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -137,7 +139,7 @@ class HomeHeader extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(child: details),
                 const SizedBox(width: 12),
-                agentModeToggle,
+                askVerdiButton,
               ],
             ),
     );

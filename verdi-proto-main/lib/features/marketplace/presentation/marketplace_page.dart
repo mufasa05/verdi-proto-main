@@ -11,7 +11,7 @@ import '../../../state/app_state.dart';
 import '../../../state/platform_data_state.dart';
 import '../../../state/chat_state.dart';
 import '../../../widgets/cart_drawer.dart';
-import '../../../widgets/nearby_transport_panel.dart';
+import '../../logistics/data/logistics_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../features/auth/state/auth_state.dart';
 import 'package:verdi/core/services/verdi_api_service.dart';
@@ -1127,225 +1127,384 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
   }
 
   void _showSellProductDialog() {
-    final nameController = TextEditingController();
+    final titleController = TextEditingController();
     final priceController = TextEditingController();
     final quantityController = TextEditingController();
-    final descController = TextEditingController();
-    final imageController = TextEditingController();
-    String selectedCategory = 'Tomatoes';
+    final locationController = TextEditingController();
+    String? selectedCategory;
     String? pickedImageBase64;
+
+    Future<void> pickPhoto(ImageSource source, StateSetter setDialogState) async {
+      final picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: source, imageQuality: 75);
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        setDialogState(() {
+          pickedImageBase64 = base64Str;
+        });
+      }
+    }
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Text('List New Produce', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(labelText: 'Produce Name', hintText: 'e.g. Fresh Tomatoes'),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: selectedCategory,
-                      decoration: const InputDecoration(labelText: 'Category'),
-                      items: const ['Tomatoes', 'Maize', 'Potatoes', 'Onions', 'Beans', 'Vegetables', 'Fruits']
-                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setDialogState(() => selectedCategory = v);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: priceController,
-                      decoration: const InputDecoration(labelText: 'Price', hintText: 'e.g. 0.40 / kg'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: quantityController,
-                      decoration: const InputDecoration(labelText: 'Quantity Available', hintText: 'e.g. 1,000 kg available'),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
+          builder: (ctx, setDialogState) {
+            InputDecoration fieldDeco({String? hint, String? prefixText, String? suffixText}) {
+              return InputDecoration(
+                hintText: hint,
+                hintStyle: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF9CA3AF)),
+                prefixText: prefixText,
+                prefixStyle: GoogleFonts.inter(fontSize: 14, color: muted, fontWeight: FontWeight.w500),
+                suffixText: suffixText,
+                suffixStyle: GoogleFonts.inter(fontSize: 13.5, color: muted, fontWeight: FontWeight.w500),
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFD4D4D8)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: green, width: 1.4),
+                ),
+              );
+            }
+
+            final uploadBox = InkWell(
+              onTap: () {
+                showModalBottomSheet(
+                  context: ctx,
+                  backgroundColor: Colors.white,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  builder: (pickerCtx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final picker = ImagePicker();
-                              final XFile? image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-                              if (image != null) {
-                                final bytes = await image.readAsBytes();
-                                final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-                                setDialogState(() {
-                                  pickedImageBase64 = base64Str;
-                                });
-                              }
-                            },
-                            icon: const Icon(Icons.photo_library_outlined, size: 18),
-                            label: const Text('Gallery'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: green,
-                              side: const BorderSide(color: green),
-                            ),
-                          ),
+                        ListTile(
+                          leading: const Icon(Icons.photo_library_outlined, color: green),
+                          title: const Text('Choose from Gallery'),
+                          onTap: () {
+                            Navigator.pop(pickerCtx);
+                            pickPhoto(ImageSource.gallery, setDialogState);
+                          },
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final picker = ImagePicker();
-                              final XFile? image = await picker.pickImage(source: ImageSource.camera, imageQuality: 70);
-                              if (image != null) {
-                                final bytes = await image.readAsBytes();
-                                final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-                                setDialogState(() {
-                                  pickedImageBase64 = base64Str;
-                                });
-                              }
-                            },
-                            icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                            label: const Text('Camera'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: green,
-                              side: const BorderSide(color: green),
-                            ),
-                          ),
+                        ListTile(
+                          leading: const Icon(Icons.camera_alt_outlined, color: green),
+                          title: const Text('Take Photo with Camera'),
+                          onTap: () {
+                            Navigator.pop(pickerCtx);
+                            pickPhoto(ImageSource.camera, setDialogState);
+                          },
                         ),
                       ],
                     ),
-                    if (pickedImageBase64 != null) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          height: 120,
-                          width: double.infinity,
-                          decoration: BoxDecoration(border: Border.all(color: green, width: 2)),
-                          child: Image.memory(
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 124,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F2EE),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: pickedImageBase64 != null ? green : const Color(0xFFD4D4D8),
+                    width: pickedImageBase64 != null ? 1.6 : 1.1,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: pickedImageBase64 != null
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(
                             base64Decode(pickedImageBase64!.split(',').last),
                             fit: BoxFit.cover,
                           ),
-                        ),
+                          Positioned(
+                            bottom: 6,
+                            right: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'Change',
+                                style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.upload_rounded, size: 28, color: Color(0xFF52525B)),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Drag-drop photo',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF3F3F46),
+                            ),
+                          ),
+                        ],
                       ),
-                    ] else ...[
-                      const SizedBox(height: 8),
+              ),
+            );
+
+            return Dialog(
+              backgroundColor: bgLight,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'List Produce',
+                            style: GoogleFonts.inter(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: dark,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded, color: muted),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Produce Category
+                      Text(
+                        'Produce Category',
+                        style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500, color: dark),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        value: selectedCategory,
+                        hint: Text(
+                          'Select Category',
+                          style: GoogleFonts.inter(fontSize: 13.5, color: dark),
+                        ),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: dark),
+                        decoration: fieldDeco(),
+                        items: const ['Tomatoes', 'Maize', 'Potatoes', 'Onions', 'Beans', 'Vegetables', 'Fruits', 'More']
+                            .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                            .toList(),
+                        onChanged: (v) => setDialogState(() => selectedCategory = v),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Title
+                      Text(
+                        'Title',
+                        style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500, color: dark),
+                      ),
+                      const SizedBox(height: 6),
                       TextField(
-                        controller: imageController,
-                        decoration: const InputDecoration(
-                          labelText: 'Image Link (Optional)',
-                          hintText: 'Paste image URL',
+                        controller: titleController,
+                        decoration: fieldDeco(hint: 'e.g., Fresh Vine Tomatoes'),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Price + Available Quantity + Drag-drop photo
+                      LayoutBuilder(
+                        builder: (context, boxConstraints) {
+                          final narrow = boxConstraints.maxWidth < 340;
+                          final priceAndQty = Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Price per kg (\$)',
+                                style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500, color: dark),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: priceController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: fieldDeco(prefixText: '\$ ', hint: '0.40'),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Available Quantity (kg)',
+                                style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500, color: dark),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: quantityController,
+                                keyboardType: TextInputType.number,
+                                decoration: fieldDeco(suffixText: 'kg', hint: '3000'),
+                              ),
+                            ],
+                          );
+
+                          if (narrow) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                priceAndQty,
+                                const SizedBox(height: 12),
+                                uploadBox,
+                              ],
+                            );
+                          }
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(child: priceAndQty),
+                              const SizedBox(width: 14),
+                              SizedBox(width: 160, child: uploadBox),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Farm Location
+                      Text(
+                        'Farm Location',
+                        style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w500, color: dark),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: locationController,
+                        decoration: fieldDeco(hint: 'e.g., Chiredzi'),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Publish Listing CTA
+                      SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final title = titleController.text.trim();
+                            final rawPrice = priceController.text.trim();
+                            final rawQty = quantityController.text.trim();
+                            final loc = locationController.text.trim().isEmpty
+                                ? 'Chiredzi'
+                                : locationController.text.trim();
+                            final category = selectedCategory ?? 'Tomatoes';
+
+                            if (title.isEmpty || rawPrice.isEmpty) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                const SnackBar(content: Text('Please enter a Title and Price per kg.')),
+                              );
+                              return;
+                            }
+
+                            final normalizedPrice = rawPrice.startsWith('\$')
+                                ? (rawPrice.contains('/') ? rawPrice : '$rawPrice / kg')
+                                : '\$$rawPrice / kg';
+                            final normalizedQty = rawQty.isEmpty
+                                ? '1,000 kg available'
+                                : (rawQty.toLowerCase().contains('kg') ? '$rawQty available' : '$rawQty kg available');
+                            final finalImageUrl = (pickedImageBase64 != null && pickedImageBase64!.isNotEmpty)
+                                ? pickedImageBase64!
+                                : 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80';
+
+                            final user = ref.read(authStateProvider).user;
+                            final sellerName = (user?.fullName != null && user!.fullName.trim().isNotEmpty)
+                                ? user.fullName.trim()
+                                : '$loc Fresh Farms';
+
+                            final newProduct = MarketplaceProduct(
+                              name: title,
+                              category: category,
+                              description: 'Fresh $category produce from $loc.',
+                              price: normalizedPrice,
+                              seller: sellerName,
+                              location: loc,
+                              quantity: normalizedQty,
+                              distance: '1.5 km',
+                              imageUrl: finalImageUrl,
+                              sellerId: user?.id,
+                            );
+
+                            VerdiApiService.instance.createMarketplaceListing({
+                              'name': title,
+                              'category': category,
+                              'description': newProduct.description,
+                              'price': normalizedPrice,
+                              'seller': sellerName,
+                              'location': loc,
+                              'quantity': normalizedQty,
+                              'imageUrl': finalImageUrl,
+                              'status': 'Active',
+                            });
+
+                            _saveUserProduct(newProduct);
+
+                            ref.read(platformActivityProvider.notifier).logActivity(
+                                  PlatformActivityEvent(
+                                    id: 'evt_listing_${DateTime.now().millisecondsSinceEpoch}',
+                                    userName: user?.fullName ?? 'Producer',
+                                    userId: user?.id ?? 'USR-CURRENT',
+                                    userRole: ref.read(appStateProvider).role,
+                                    userAvatar: (user?.fullName ?? 'PR').split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join(),
+                                    actionTitle: 'Published Produce Listing',
+                                    actionDescription: 'Listed $title ($normalizedQty) at $normalizedPrice in $loc',
+                                    timestamp: 'Just now',
+                                    exactTime: DateTime.now().toIso8601String(),
+                                    module: 'Marketplace',
+                                    device: 'Verdi Web / Mobile',
+                                    status: 'Success',
+                                    targetResource: title,
+                                    ipAddress: 'Active Node',
+                                    metadata: {'name': title, 'price': normalizedPrice, 'quantity': normalizedQty},
+                                  ),
+                                );
+
+                            setState(() {
+                              _allProducts.insert(0, newProduct);
+                            });
+
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('$title published to Marketplace!'),
+                                backgroundColor: green,
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: green,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            'Publish Listing',
+                            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: descController,
-                      decoration: const InputDecoration(labelText: 'Description'),
-                      maxLines: 2,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    final price = priceController.text.trim();
-                    final qty = quantityController.text.trim();
-                    final desc = descController.text.trim();
-                    final customImg = imageController.text.trim();
-
-                    if (name.isEmpty || price.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please fill Name and Price fields.')),
-                      );
-                      return;
-                    }
-
-                    final finalImageUrl = (pickedImageBase64 != null && pickedImageBase64!.isNotEmpty)
-                        ? pickedImageBase64!
-                        : (customImg.isNotEmpty
-                            ? customImg
-                            : 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80');
-
-                    final user = ref.read(authStateProvider).user;
-                    final newProduct = MarketplaceProduct(
-                      name: name,
-                      category: selectedCategory,
-                      description: desc.isEmpty ? 'Fresh quality produce listed on Verdi.' : desc,
-                      price: price.startsWith('\$') ? price : '\$$price',
-                      seller: 'Chiredzi Produce',
-                      location: 'Chiredzi',
-                      quantity: qty.isEmpty ? '1,000 kg available' : qty,
-                      distance: '1.5 km',
-                      imageUrl: finalImageUrl,
-                      sellerId: user?.id,
-                    );
-
-                    VerdiApiService.instance.createMarketplaceListing({
-                      'name': name,
-                      'category': selectedCategory,
-                      'description': desc.isEmpty ? 'Fresh quality produce listed on Verdi.' : desc,
-                      'price': price.startsWith('\$') ? price : '\$$price',
-                      'seller': 'Chiredzi Produce',
-                      'location': 'Chiredzi',
-                      'quantity': qty.isEmpty ? '1,000 kg available' : qty,
-                      'imageUrl': finalImageUrl,
-                      'status': 'Active',
-                    });
-
-                    _saveUserProduct(newProduct);
-
-                    ref.read(platformActivityProvider.notifier).logActivity(
-                          PlatformActivityEvent(
-                            id: 'evt_listing_${DateTime.now().millisecondsSinceEpoch}',
-                            userName: user?.fullName ?? 'Producer',
-                            userId: user?.id ?? 'USR-CURRENT',
-                            userRole: ref.read(appStateProvider).role,
-                            userAvatar: (user?.fullName ?? 'PR').split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join(),
-                            actionTitle: '🛍️ Listed Produce on Marketplace',
-                            actionDescription: 'Listed $name ($qty) for $price in ${newProduct.location}',
-                            timestamp: 'Just now',
-                            exactTime: DateTime.now().toIso8601String(),
-                            module: 'Marketplace',
-                            device: 'Verdi Web / Mobile',
-                            status: 'Success',
-                            targetResource: name,
-                            ipAddress: 'Active Node',
-                            metadata: {'name': name, 'price': price, 'quantity': qty},
-                          ),
-                        );
-
-                    setState(() {
-                      _allProducts.insert(0, newProduct);
-                    });
-
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('$name listed successfully!'), backgroundColor: green),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: const Text('Submit Listing'),
-                ),
-              ],
             );
           },
         );
@@ -1357,39 +1516,36 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: bgLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.7,
-          minChildSize: 0.4,
-          maxChildSize: 0.95,
-          expand: false,
-          builder: (context, scrollController) {
-            return SingleChildScrollView(
-              controller: scrollController,
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
                       width: 40,
                       height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
+                      margin: const EdgeInsets.only(bottom: 14),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: Colors.grey.shade400,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                  ),
-                  const NearbyTransportPanel(),
-                ],
+                    const _BookTransportSheet(),
+                  ],
+                ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -3233,6 +3389,566 @@ class _MarketplaceMapViewState extends State<_MarketplaceMapView> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _TransporterOption {
+  final String id;
+  final String name;
+  final double rating;
+  final String distanceLabel;
+  final int baseFareUsd;
+  final double perKgRate;
+  final String vehicle;
+
+  const _TransporterOption({
+    required this.id,
+    required this.name,
+    required this.rating,
+    required this.distanceLabel,
+    required this.baseFareUsd,
+    required this.perKgRate,
+    required this.vehicle,
+  });
+
+  int estimateForWeight(double weightKg) {
+    if (weightKg <= 0) return baseFareUsd;
+    // Slight tonnage scaling above 500 kg while keeping base estimate clean
+    final extraKg = weightKg > 500 ? weightKg - 500 : 0.0;
+    return (baseFareUsd + (extraKg * perKgRate)).round();
+  }
+}
+
+class _BookTransportSheet extends ConsumerStatefulWidget {
+  const _BookTransportSheet();
+
+  @override
+  ConsumerState<_BookTransportSheet> createState() => _BookTransportSheetState();
+}
+
+class _BookTransportSheetState extends ConsumerState<_BookTransportSheet> {
+  final _pickupController = TextEditingController();
+  final _dropoffController = TextEditingController();
+  final _weightController = TextEditingController();
+  String? _selectedTransporterId;
+
+  static const _demoOptions = [
+    _TransporterOption(
+      id: 'demo-towarda',
+      name: 'Towarda Logistics',
+      rating: 4.8,
+      distanceLabel: '2 km',
+      baseFareUsd: 45,
+      perKgRate: 0.025,
+      vehicle: 'Refrigerated Produce Truck (5T)',
+    ),
+    _TransporterOption(
+      id: 'demo-speedy',
+      name: 'Speedy Movers',
+      rating: 4.5,
+      distanceLabel: '5 km',
+      baseFareUsd: 55,
+      perKgRate: 0.028,
+      vehicle: 'Covered Flatbed Hauler (8T)',
+    ),
+    _TransporterOption(
+      id: 'demo-zimfast',
+      name: 'ZimFast Transport',
+      rating: 4.9,
+      distanceLabel: '1 km',
+      baseFareUsd: 40,
+      perKgRate: 0.022,
+      vehicle: 'Farmgate Utility Van (3T)',
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _pickupController.dispose();
+    _dropoffController.dispose();
+    _weightController.dispose();
+    super.dispose();
+  }
+
+  double get _cargoWeightKg => double.tryParse(_weightController.text.trim()) ?? 0;
+
+  List<_TransporterOption> _buildOptions(bool isDemo, List<TruckItem> liveTrucks) {
+    if (isDemo) {
+      return _demoOptions;
+    }
+    return liveTrucks
+        .map(
+          (t) => _TransporterOption(
+            id: t.id,
+            name: t.driver,
+            rating: t.rating,
+            distanceLabel: t.eta.isEmpty ? '5 km' : t.eta,
+            baseFareUsd: (t.costPerKm * 120).round().clamp(30, 250),
+            perKgRate: 0.025,
+            vehicle: '${t.vehicle} (${t.plateNumber})',
+          ),
+        )
+        .toList();
+  }
+
+  void _showEstimateDialog(_TransporterOption option, double weightKg) {
+    final total = option.estimateForWeight(weightKg);
+    final weightSurcharge = total - option.baseFareUsd;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.receipt_long_outlined, color: _MarketplacePageState.green),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Fare Estimate — ${option.name}',
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(option.vehicle, style: GoogleFonts.inter(fontSize: 12.5, color: _MarketplacePageState.muted)),
+            const SizedBox(height: 12),
+            _estRow('Distance to pickup', option.distanceLabel),
+            _estRow('Base dispatch fee', '\$${option.baseFareUsd}'),
+            _estRow('Cargo weight (${weightKg > 0 ? weightKg.toStringAsFixed(0) : '0'} kg)', '\$$weightSurcharge'),
+            const Divider(height: 18),
+            _estRow('Estimated Total', '\$$total', bold: true),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              setState(() => _selectedTransporterId = option.id);
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _MarketplacePageState.green,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Select Transporter'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _estRow(String label, String val, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              color: bold ? _MarketplacePageState.dark : _MarketplacePageState.muted,
+            ),
+          ),
+          Text(
+            val,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              color: bold ? _MarketplacePageState.green : _MarketplacePageState.dark,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _submitTransportRequest(List<_TransporterOption> options) {
+    final pickup = _pickupController.text.trim();
+    final dropoff = _dropoffController.text.trim();
+
+    if (pickup.isEmpty || dropoff.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter both Pickup and Drop-off locations.')),
+      );
+      return;
+    }
+
+    if (options.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No transporters are currently available.')),
+      );
+      return;
+    }
+
+    final chosen = options.firstWhere(
+      (o) => o.id == _selectedTransporterId,
+      orElse: () => options.first,
+    );
+    final weightKg = _cargoWeightKg > 0 ? _cargoWeightKg : 500.0;
+    final estimateUsd = chosen.estimateForWeight(weightKg);
+    final waybillId = 'TRK-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+
+    final newDelivery = DeliveryItem(
+      id: waybillId,
+      customer: ref.read(authStateProvider).user?.fullName ?? 'Verdi Grower',
+      product: 'Farm Produce (${weightKg.toStringAsFixed(0)} kg)',
+      quantity: '${weightKg.toStringAsFixed(0)} kg',
+      from: pickup,
+      to: dropoff,
+      status: 'Driver Dispatched',
+      driver: chosen.name,
+      vehicle: chosen.vehicle,
+      eta: '1.5 Hours',
+      progress: 0.12,
+      hub: 'Regional Hub',
+      priority: 'Normal',
+      riskLevel: 'Low',
+      exceptionType: 'None',
+      proofStatus: 'Pending Pickup',
+      temperature: 'Ambient',
+      distanceRemaining: chosen.distanceLabel,
+      timeline: ['Pickup scheduled at $pickup', 'Destination: $dropoff'],
+    );
+
+    ref.read(deliveriesListProvider.notifier).addDelivery(newDelivery);
+    try {
+      VerdiApiService.instance.updateDispatchStatus(waybillId, 'Requested & Assigned');
+    } catch (_) {}
+
+    final user = ref.read(authStateProvider).user;
+    ref.read(platformActivityProvider.notifier).logActivity(
+          PlatformActivityEvent(
+            id: 'evt_transport_${DateTime.now().millisecondsSinceEpoch}',
+            userName: user?.fullName ?? 'Producer',
+            userId: user?.id ?? 'USR-CURRENT',
+            userRole: ref.read(appStateProvider).role,
+            userAvatar: (user?.fullName ?? 'PR').split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join(),
+            actionTitle: 'Booked Farm Transport',
+            actionDescription: '${chosen.name} dispatched from $pickup to $dropoff (${weightKg.toStringAsFixed(0)} kg • \$$estimateUsd)',
+            timestamp: 'Just now',
+            exactTime: DateTime.now().toIso8601String(),
+            module: 'Logistics',
+            device: 'Verdi Web / Mobile',
+            status: 'Success',
+            targetResource: waybillId,
+            ipAddress: 'Active Node',
+            metadata: {'waybill': waybillId, 'transporter': chosen.name, 'estimateUsd': estimateUsd},
+          ),
+        );
+
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Transport booked with ${chosen.name} (\$$estimateUsd) • Ref #$waybillId'),
+        backgroundColor: _MarketplacePageState.green,
+      ),
+    );
+  }
+
+  InputDecoration _inputDeco(String hint, {Widget? prefixIcon, String? suffixText}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF9CA3AF)),
+      prefixIcon: prefixIcon,
+      suffixText: suffixText,
+      suffixStyle: GoogleFonts.inter(fontSize: 13.5, color: _MarketplacePageState.muted, fontWeight: FontWeight.w500),
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Color(0xFFD4D4D8)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: _MarketplacePageState.green, width: 1.4),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDemo = ref.watch(isDemoModeProvider);
+    final liveTrucks = ref.watch(trucksListProvider);
+    final options = _buildOptions(isDemo, liveTrucks);
+    final weightKg = _cargoWeightKg;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Book Transport',
+              style: GoogleFonts.inter(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: _MarketplacePageState.dark,
+                letterSpacing: -0.3,
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded, color: _MarketplacePageState.muted),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Route & Cargo Weight Top Panel
+              Container(
+                color: const Color(0xFFF5F4F0),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Column(
+                          children: [
+                            const Icon(Icons.location_on, size: 18, color: Color(0xFF52525B)),
+                            Container(width: 1.5, height: 6, margin: const EdgeInsets.symmetric(vertical: 2), color: const Color(0xFFA1A1AA)),
+                            Container(width: 1.5, height: 6, margin: const EdgeInsets.symmetric(vertical: 2), color: const Color(0xFFA1A1AA)),
+                            Container(width: 1.5, height: 6, margin: const EdgeInsets.symmetric(vertical: 2), color: const Color(0xFFA1A1AA)),
+                            const Icon(Icons.adjust_rounded, size: 17, color: Color(0xFF52525B)),
+                          ],
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: _pickupController,
+                                decoration: _inputDeco('Pickup Location...'),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _dropoffController,
+                                decoration: _inputDeco('Drop-off Location...'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Cargo weight',
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: _MarketplacePageState.dark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _weightController,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: _inputDeco(
+                        'e.g., 1500',
+                        prefixIcon: const Icon(Icons.shopping_bag_rounded, size: 18, color: Color(0xFF71717A)),
+                        suffixText: 'kg',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '${options.length} nearby transporters',
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF3F3F46),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Transporter Options List
+              if (options.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.local_shipping_outlined, size: 36, color: _MarketplacePageState.muted),
+                      const SizedBox(height: 8),
+                      Text(
+                        'No registered transporters available right now.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(fontSize: 13, color: _MarketplacePageState.muted),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: options.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                  itemBuilder: (context, index) {
+                    final opt = options[index];
+                    final isSelected = _selectedTransporterId == opt.id;
+                    final estPrice = opt.estimateForWeight(weightKg);
+
+                    return InkWell(
+                      onTap: () => setState(() => _selectedTransporterId = opt.id),
+                      child: Container(
+                        color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: const Color(0xFFE4E4E7),
+                              child: const Icon(Icons.person, color: Color(0xFF71717A), size: 22),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    opt.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: _MarketplacePageState.dark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.star_rounded, size: 14, color: Color(0xFFEAB308)),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${opt.rating.toStringAsFixed(1)}  |  ${opt.distanceLabel}  |  ',
+                                        style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.muted),
+                                      ),
+                                      Text(
+                                        '\$$estPrice',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _MarketplacePageState.dark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              onTap: () => _showEstimateDialog(opt, weightKg),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4F4F5),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFE4E4E7)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.work_outline_rounded, size: 12, color: Color(0xFF52525B)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Estimate',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: _MarketplacePageState.dark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            OutlinedButton(
+                              onPressed: () => setState(() => _selectedTransporterId = opt.id),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: isSelected ? _MarketplacePageState.green : Colors.white,
+                                foregroundColor: isSelected ? Colors.white : _MarketplacePageState.dark,
+                                side: BorderSide(
+                                  color: isSelected ? _MarketplacePageState.green : const Color(0xFFD4D4D8),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: const Size(0, 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              ),
+                              child: Text(
+                                isSelected ? 'Selected' : 'Select',
+                                style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+
+              // Bottom CTA
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: SizedBox(
+                  height: 44,
+                  child: ElevatedButton(
+                    onPressed: () => _submitTransportRequest(options),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _MarketplacePageState.green,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: Text(
+                      'Request Transport',
+                      style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

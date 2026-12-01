@@ -14,12 +14,7 @@ import '../../admin/presentation/admin_system_health_page.dart';
 import '../../logistics/presentation/transporter_telemetry_page.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_insight_strip.dart';
-import 'widgets/ask_verdi_fab.dart';
-import '../../agri_expert/data/agri_expert_models.dart';
-import '../../agri_expert/state/agri_expert_state.dart';
-import '../../agri_expert/presentation/expert_directory_page.dart';
 import '../../government/presentation/government_page.dart';
-import '../../../state/chat_state.dart';
 
 /// Clean Command Center Home Page.
 /// Reduces clutter by 60% with a strict 3-Section layout:
@@ -42,7 +37,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   bool _isMarketPulseExpanded = false;
   bool _isRecentActivityExpanded = false;
   bool _isLogisticsExpanded = true;
-  String _expertLocationFilter = 'All Locations';
 
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -59,12 +53,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     return Scaffold(
       backgroundColor: HomePage.cream,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: AskVerdiFab(
-        onNavigate: (screen) {
-          ref.read(appStateProvider.notifier).setNavIndex(screen.pageIndex);
-        },
-      ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -139,125 +127,125 @@ class _HomePageState extends ConsumerState<HomePage> {
                   const SizedBox(height: 24),
 
                   // ───────────────────────────────────────────────────────────
-                  // SECTION 2: QUICK ACTIONS (2x2 Grid - Role Specific)
+                  // PRIMARY NAVIGATION CTA (Farmer Only)
                   // ───────────────────────────────────────────────────────────
-                  _buildSectionTitle(
-                    'QUICK ACTIONS',
-                    'Operational shortcuts for $roleLabel role',
-                    Icons.bolt,
-                    HomePage.green,
-                  ),
-                  const SizedBox(height: 12),
-                  _RoleQuickActionsGrid(role: role),
-                  const SizedBox(height: 24),
-
-                  // ───────────────────────────────────────────────────────────
-                  // ACTIVE WAYBILLS & SAFETY CHECKLIST (Transporter Only)
-                  // ───────────────────────────────────────────────────────────
-                  if (role == UserRole.transporter) ...[
-                    _buildSectionTitle(
-                      'ACTIVE FREIGHT WAYBILLS',
-                      'Shipments currently assigned & in transit',
-                      Icons.navigation_outlined,
-                      const Color(0xFF0284C7),
-                    ),
-                    const SizedBox(height: 12),
-                    const _ActiveWaybillsSection(),
-                    const SizedBox(height: 24),
-
-                    _buildSectionTitle(
-                      'DRIVER PRE-TRIP SAFETY CHECKLIST',
-                      'Vehicle readiness & logbook verification',
-                      Icons.fact_check_outlined,
-                      const Color(0xFF16A34A),
-                    ),
-                    const SizedBox(height: 12),
-                    const _PreTripSafetyChecklistSection(),
-                    const SizedBox(height: 24),
-
-                    _buildSectionTitle(
-                      'MY FLEET',
-                      'Registered vehicles & quick registration',
-                      Icons.local_shipping_outlined,
-                      const Color(0xFFF97316),
-                    ),
-                    const SizedBox(height: 12),
-                    const _FleetSection(),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // Farmer-Specific Advertised Expert Services Section
                   if (role == UserRole.farmer) ...[
-                    _buildAdvertisedExpertServicesSection(ref),
+                    _buildFarmOperationsCta(ref),
                     const SizedBox(height: 24),
                   ],
 
                   // ───────────────────────────────────────────────────────────
-                  // SECTION 3: COLLAPSIBLE ACCORDIONS
+                  // NON-FARMER ROLE SECTIONS (Quick Actions, Transporter, Accordions)
                   // ───────────────────────────────────────────────────────────
-                  _buildSectionTitle(
-                    'PLATFORM SUMMARY & MODULE DRAWERS',
-                    'Expand for live market, activity timeline, and logistics',
-                    Icons.grid_view_rounded,
-                    HomePage.dark,
-                  ),
-                  const SizedBox(height: 12),
+                  if (role != UserRole.farmer) ...[
+                    // SECTION 2: QUICK ACTIONS (2x2 Grid - Role Specific)
+                    _buildSectionTitle(
+                      'QUICK ACTIONS',
+                      'Operational shortcuts for $roleLabel role',
+                      Icons.bolt,
+                      HomePage.green,
+                    ),
+                    const SizedBox(height: 12),
+                    _RoleQuickActionsGrid(role: role),
+                    const SizedBox(height: 24),
 
-                  // Accordion 1: Market Pulse
-                  _AccordionTile(
-                    title: 'Market Pulse',
-                    subtitle: ref.watch(isDemoModeProvider)
-                        ? 'Tomatoes \$1.54/kg ↑12% • White Maize \$280/Ton'
-                        : 'Live market price telemetry baseline',
-                    icon: Icons.trending_up_rounded,
-                    iconColor: const Color(0xFF16A34A),
-                    isExpanded: _isMarketPulseExpanded,
-                    onToggle: () => setState(() => _isMarketPulseExpanded = !_isMarketPulseExpanded),
-                    actionButtonLabel: 'View Trade Hub',
-                    onAction: () => ref.read(appStateProvider.notifier).setNavIndex(19),
-                    child: _buildMarketPulseContent(ref),
-                  ),
-                  const SizedBox(height: 10),
+                    // ACTIVE WAYBILLS & SAFETY CHECKLIST (Transporter Only)
+                    if (role == UserRole.transporter) ...[
+                      _buildSectionTitle(
+                        'ACTIVE FREIGHT WAYBILLS',
+                        'Shipments currently assigned & in transit',
+                        Icons.navigation_outlined,
+                        const Color(0xFF0284C7),
+                      ),
+                      const SizedBox(height: 12),
+                      const _ActiveWaybillsSection(),
+                      const SizedBox(height: 24),
 
-                  // Accordion 2: Recent Activity (Admin Only)
-                  if (role == UserRole.admin) ...[
+                      _buildSectionTitle(
+                        'DRIVER PRE-TRIP SAFETY CHECKLIST',
+                        'Vehicle readiness & logbook verification',
+                        Icons.fact_check_outlined,
+                        const Color(0xFF16A34A),
+                      ),
+                      const SizedBox(height: 12),
+                      const _PreTripSafetyChecklistSection(),
+                      const SizedBox(height: 24),
+
+                      _buildSectionTitle(
+                        'MY FLEET',
+                        'Registered vehicles & quick registration',
+                        Icons.local_shipping_outlined,
+                        const Color(0xFFF97316),
+                      ),
+                      const SizedBox(height: 12),
+                      const _FleetSection(),
+                      const SizedBox(height: 24),
+                    ],
+
+                    // SECTION 3: COLLAPSIBLE ACCORDIONS
+                    _buildSectionTitle(
+                      'PLATFORM SUMMARY & MODULE DRAWERS',
+                      'Expand for live market, activity timeline, and logistics',
+                      Icons.grid_view_rounded,
+                      HomePage.dark,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Accordion 1: Market Pulse
                     _AccordionTile(
-                      title: 'Recent Platform Activity',
+                      title: 'Market Pulse',
                       subtitle: ref.watch(isDemoModeProvider)
-                          ? '3 chronological system items recorded recently'
-                          : 'System audit log timeline',
-                      icon: Icons.history_rounded,
-                      iconColor: const Color(0xFF2563EB),
-                      isExpanded: _isRecentActivityExpanded,
-                      onToggle: () => setState(() => _isRecentActivityExpanded = !_isRecentActivityExpanded),
-                      actionButtonLabel: 'View All Logs',
-                      onAction: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const AdminUserActivityPage()),
-                        );
-                      },
-                      child: _buildRecentActivityContent(ref),
+                          ? 'Tomatoes \$1.54/kg ↑12% • White Maize \$280/Ton'
+                          : 'Live market price telemetry baseline',
+                      icon: Icons.trending_up_rounded,
+                      iconColor: const Color(0xFF16A34A),
+                      isExpanded: _isMarketPulseExpanded,
+                      onToggle: () => setState(() => _isMarketPulseExpanded = !_isMarketPulseExpanded),
+                      actionButtonLabel: 'View Trade Hub',
+                      onAction: () => ref.read(appStateProvider.notifier).setNavIndex(19),
+                      child: _buildMarketPulseContent(ref),
                     ),
                     const SizedBox(height: 10),
+
+                    // Accordion 2: Recent Activity (Admin Only)
+                    if (role == UserRole.admin) ...[
+                      _AccordionTile(
+                        title: 'Recent Platform Activity',
+                        subtitle: ref.watch(isDemoModeProvider)
+                            ? '3 chronological system items recorded recently'
+                            : 'System audit log timeline',
+                        icon: Icons.history_rounded,
+                        iconColor: const Color(0xFF2563EB),
+                        isExpanded: _isRecentActivityExpanded,
+                        onToggle: () => setState(() => _isRecentActivityExpanded = !_isRecentActivityExpanded),
+                        actionButtonLabel: 'View All Logs',
+                        onAction: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const AdminUserActivityPage()),
+                          );
+                        },
+                        child: _buildRecentActivityContent(ref),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
+                    // Accordion 3: Nearby Logistics
+                    _AccordionTile(
+                      title: 'Nearby Logistics Hub',
+                      subtitle: ref.watch(isDemoModeProvider)
+                          ? '4 fleet transport trucks available in Chiredzi'
+                          : '0 active transport trucks in range',
+                      icon: Icons.local_shipping_outlined,
+                      iconColor: const Color(0xFFF97316),
+                      isExpanded: _isLogisticsExpanded,
+                      onToggle: () => setState(() => _isLogisticsExpanded = !_isLogisticsExpanded),
+                      actionButtonLabel: 'Open Logistics Hub',
+                      onAction: () => ref.read(appStateProvider.notifier).setNavIndex(5),
+                      child: _buildLogisticsContent(ref),
+                    ),
+                    const SizedBox(height: 24),
                   ],
-
-                  // Accordion 3: Nearby Logistics
-                  _AccordionTile(
-                    title: 'Nearby Logistics Hub',
-                    subtitle: ref.watch(isDemoModeProvider)
-                        ? '4 fleet transport trucks available in Chiredzi'
-                        : '0 active transport trucks in range',
-                    icon: Icons.local_shipping_outlined,
-                    iconColor: const Color(0xFFF97316),
-                    isExpanded: _isLogisticsExpanded,
-                    onToggle: () => setState(() => _isLogisticsExpanded = !_isLogisticsExpanded),
-                    actionButtonLabel: 'Open Logistics Hub',
-                    onAction: () => ref.read(appStateProvider.notifier).setNavIndex(5),
-                    child: _buildLogisticsContent(ref),
-                  ),
-
-                  const SizedBox(height: 90), // Bottom padding for FAB
                 ],
               ),
             ),
@@ -298,210 +286,86 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildAdvertisedExpertServicesSection(WidgetRef ref) {
-    final expertState = ref.watch(agriExpertProvider);
-    final allListings = expertState.serviceListings;
-
-    final filteredListings = allListings.where((l) {
-      if (_expertLocationFilter == 'All Locations') return true;
-      return l.locationDistrict.toLowerCase().contains(_expertLocationFilter.toLowerCase()) ||
-          l.locationDistrict == 'All Zimbabwe & SADC';
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: _buildSectionTitle(
-                'ADVERTISED AGRI-EXPERT SERVICES',
-                'Verified agronomists, soil labs & extension clinics nearby',
-                Icons.campaign_rounded,
-                const Color(0xFF16A34A),
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ExpertDirectoryPage()),
-                );
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Text('View All Experts', style: TextStyle(color: Color(0xFF16A34A), fontSize: 11.5, fontWeight: FontWeight.bold)),
-                    SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_ios, size: 11, color: Color(0xFF16A34A)),
-                  ],
-                ),
-              ),
-            ),
-          ],
+  Widget _buildFarmOperationsCta(WidgetRef ref) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF16A34A), Color(0xFF0F766E)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
         ),
-        const SizedBox(height: 10),
-
-        // Location Filter Chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              ...['All Locations', 'Mazowe', 'Harare', 'Chinhoyi'].map((loc) {
-                final isSelected = _expertLocationFilter == loc;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(loc, style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : const Color(0xFF334155))),
-                    selected: isSelected,
-                    selectedColor: const Color(0xFF16A34A),
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: isSelected ? const Color(0xFF16A34A) : Colors.grey.shade300),
-                    onSelected: (_) => setState(() => _expertLocationFilter = loc),
-                  ),
-                );
-              }),
-            ],
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.28),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
-        ),
-        const SizedBox(height: 12),
-
-        if (filteredListings.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.black12),
-            ),
-            child: const Center(
-              child: Text(
-                'No advertised expert services in this selected location yet.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              ),
-            ),
-          )
-        else
-          SizedBox(
-            height: 175,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: filteredListings.length,
-              itemBuilder: (ctx, i) {
-                final l = filteredListings[i];
-                return Container(
-                  width: 290,
-                  margin: const EdgeInsets.only(right: 12),
-                  padding: const EdgeInsets.all(14),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => ref.read(appStateProvider.notifier).setNavIndex(11),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2)),
-                    ],
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: const Icon(
+                    Icons.agriculture_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: l.expertPersona.color.withOpacity(0.12),
-                            child: Icon(l.expertPersona.icon, color: l.expertPersona.color, size: 15),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l.expertName,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (l.isVerifiedByState)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(color: const Color(0xFFD97706), borderRadius: BorderRadius.circular(4)),
-                              child: const Text('STATE VERIFIED', style: TextStyle(color: Colors.white, fontSize: 7.5, fontWeight: FontWeight.w800)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
                       Text(
-                        l.title,
-                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        'Open Farm Operations Hub',
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
-                        l.description,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.3),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const Spacer(),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            l.priceUsd > 0 ? '\$${l.priceUsd.toStringAsFixed(0)} ${l.pricingUnit}' : 'FREE Extension',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: Color(0xFF16A34A)),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              final session = ConsultationSession(
-                                id: 'CONS-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                                farmerName: 'Farmer K. Moyo',
-                                farmName: 'Mazowe Citrus Plot',
-                                districtLocation: l.locationDistrict,
-                                cropOrLivestock: 'Maize & Crops',
-                                type: ConsultationType.physicalFarmVisit,
-                                scheduledDate: 'Tomorrow',
-                                scheduledTimeSlot: '10:00 - 11:30',
-                                feeUsd: l.priceUsd,
-                                status: ConsultationStatus.scheduled,
-                                summaryNotes: 'Booked advertised service: ${l.title}',
-                              );
-                              ref.read(agriExpertProvider.notifier).addConsultation(session);
-                              
-                              // Start direct chat thread with the owner of the post
-                              ref.read(chatProvider.notifier).startOrGetThread(
-                                '${l.expertName} (Agri-Expert)',
-                                'Service: ${l.title}',
-                                'Hello ${l.expertName}, I have booked your advertised service: "${l.title}" (${l.priceUsd > 0 ? '\$${l.priceUsd.toStringAsFixed(0)} ${l.pricingUnit}' : 'FREE Extension'}). I look forward to our consultation session.',
-                                'Expert Advisory',
-                              );
-                              
-                              // Navigate directly to My Chats module (Nav Index 2)
-                              ref.read(appStateProvider.notifier).setNavIndex(2);
-
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Booked ${l.title}! Opening direct chat with ${l.expertName}...')),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            child: const Text('Book', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                          ),
-                        ],
+                        'Manage crops, irrigation, livestock, inputs & field logbooks',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
                       ),
                     ],
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Color(0xFF16A34A),
+                    size: 18,
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 
