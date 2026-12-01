@@ -378,6 +378,81 @@ class _GovernmentPageState extends ConsumerState<GovernmentPage>
   // SOVEREIGN HEADER BAR
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildSovereignHeader(BuildContext context) {
+    final isDesktop = MediaQuery.of(context).size.width >= 900;
+    if (!isDesktop) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: const BoxDecoration(
+          color: GovernmentPage.surface,
+          border: Border(bottom: BorderSide(color: GovernmentPage.border, width: 1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: GovernmentPage.gold, width: 1.2),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/images/zim_coat_of_arms.jpg',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(Icons.shield_rounded, color: GovernmentPage.gold, size: 18),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'GOVERNMENT OF ZIMBABWE',
+                    style: GoogleFonts.inter(fontSize: 8.5, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.8),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    'Ministry of Lands, Agriculture & Water',
+                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: GovernmentPage.cyan),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: GovernmentPage.green.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: GovernmentPage.green.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: GovernmentPage.green,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'LIVE',
+                    style: GoogleFonts.inter(fontSize: 9.5, fontWeight: FontWeight.w800, color: GovernmentPage.green),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: const BoxDecoration(

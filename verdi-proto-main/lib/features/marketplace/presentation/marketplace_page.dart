@@ -25,10 +25,11 @@ class MarketplacePage extends ConsumerStatefulWidget {
 
 class _MarketplacePageState extends ConsumerState<MarketplacePage>
     with SingleTickerProviderStateMixin {
-  static const green = Color(0xFF16A34A);
-  static const dark = Color(0xFF0F172A);
-  static const muted = Color(0xFF64748B);
-  static const bgLight = Color(0xFFF8FAFC);
+  static const green = Color(0xFF16803C);
+  static const dark = Color(0xFF18181B);
+  static const muted = Color(0xFF6B7280);
+  static const bgLight = Color(0xFFF7F6F2);
+  static const stoneBg = Color(0xFFECEAE4);
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final TabController _tabController;
@@ -41,9 +42,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     'Potatoes',
     'Onions',
     'Beans',
-    'Vegetables',
     'Fruits',
-    'More',
   ];
 
   String _selectedLocation = 'All regions';
@@ -1080,14 +1079,16 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
         ? _allProducts
         : _allProducts.where((p) => !_defaultProducts.contains(p)).toList();
 
-    return baseProducts.where((p) {
+    final filtered = baseProducts.where((p) {
       final matchesSearch = search.isEmpty ||
           p.name.toLowerCase().contains(search) ||
           p.description.toLowerCase().contains(search) ||
           p.seller.toLowerCase().contains(search) ||
           p.location.toLowerCase().contains(search);
 
-      final matchesTab = tab == 'All' || tab == 'More' || p.category.toLowerCase().contains(tab.toLowerCase()) || p.name.toLowerCase().contains(tab.toLowerCase());
+      final matchesTab = tab == 'All' ||
+          p.category.toLowerCase().contains(tab.toLowerCase()) ||
+          p.name.toLowerCase().contains(tab.toLowerCase());
       final matchesLocation = _selectedLocation == 'All regions' || p.location == _selectedLocation;
       final matchesCat = _selectedCategoryFilter == 'All categories' || p.category == _selectedCategoryFilter;
 
@@ -1101,6 +1102,28 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
 
       return matchesSearch && matchesTab && matchesLocation && matchesCat && matchesPrice;
     }).toList();
+
+    if (_selectedSort == 'Lowest Price') {
+      filtered.sort((a, b) {
+        final pa = double.tryParse(a.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+        final pb = double.tryParse(b.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+        return pa.compareTo(pb);
+      });
+    } else if (_selectedSort == 'Highest Price') {
+      filtered.sort((a, b) {
+        final pa = double.tryParse(a.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+        final pb = double.tryParse(b.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+        return pb.compareTo(pa);
+      });
+    } else if (_selectedSort == 'Nearest Distance') {
+      filtered.sort((a, b) {
+        final da = double.tryParse(a.distance.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 999;
+        final db = double.tryParse(b.distance.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 999;
+        return da.compareTo(db);
+      });
+    }
+
+    return filtered;
   }
 
   void _showSellProductDialog() {
@@ -1373,8 +1396,8 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
   }
 
   int _gridCount(double width) {
-    if (width >= 1200) return 4;
-    if (width >= 850) return 3;
+    if (width >= 960) return 4;
+    if (width >= 680) return 3;
     return 2;
   }
 
@@ -1570,181 +1593,60 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     final cartCount = ref.watch(cartProvider).itemCount;
     final allMatchingProducts = _filteredProducts;
     final displayedProducts = allMatchingProducts.take(_visibleItemCount).toList();
+    final isDemo = ref.watch(isDemoModeProvider);
+    final trucksCount = isDemo ? 6 : ref.watch(trucksListProvider).length;
 
     return Scaffold(
       key: _scaffoldKey,
       endDrawer: const CartDrawer(),
       backgroundColor: bgLight,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCart,
-        backgroundColor: green,
-        foregroundColor: Colors.white,
-        elevation: 6,
-        icon: Badge(
-          label: Text('$cartCount', style: const TextStyle(fontWeight: FontWeight.bold)),
-          isLabelVisible: cartCount > 0,
-          backgroundColor: Colors.red,
-          child: const Icon(Icons.shopping_cart_outlined),
-        ),
-        label: Text(
-          cartCount > 0 ? 'Checkout ($cartCount)' : 'View Cart',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13.5),
-        ),
-      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final desktop = constraints.maxWidth > 1100;
+            final isDesktopHeader = constraints.maxWidth >= 900;
             final crossAxisCount = _gridCount(constraints.maxWidth);
             final isMobile = constraints.maxWidth < 700;
+            final horizontalPad = isMobile ? 14.0 : 28.0;
 
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      // Top Header Bar Matching Reference Mockup (Profile Talent K. removed as requested)
-                      SliverToBoxAdapter(
-                        child: Container(
-                          color: Colors.white,
-                          padding: EdgeInsets.fromLTRB(16, isMobile ? 12 : 16, 16, 12),
-                          child: Column(
-                            children: [
-                              _buildTopHeaderRow(isMobile, cartCount),
-                              const SizedBox(height: 14),
-                              _buildCategoryBarRow(),
-                              const SizedBox(height: 12),
-                              _buildFilterBarRow(),
-                            ],
-                          ),
-                        ),
+            return CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                // Top Header Bar
+                SliverToBoxAdapter(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE7E5DF), width: 1),
                       ),
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPad,
+                      vertical: isMobile ? 10 : 14,
+                    ),
+                    child: _buildTopHeaderRow(isMobile, isDesktopHeader, cartCount),
+                  ),
+                ),
 
-                      // Sticky Section Header for Listings (Fixed overflow pixel error)
-                      SliverPersistentHeader(
-                        pinned: true,
-                        delegate: _StickyHeaderDelegate(
-                          minHeight: 68,
-                          maxHeight: 68,
-                          child: Container(
-                            color: bgLight,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(6),
-                                        decoration: BoxDecoration(
-                                          color: green.withValues(alpha: 0.12),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(Icons.location_on_outlined, color: green, size: 18),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              'Nearby Listings',
-                                              style: GoogleFonts.inter(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                color: dark,
-                                              ),
-                                            ),
-                                            if (!isMobile)
-                                              Text(
-                                                'Showing produce ready to deliver within 50 km of Chiredzi',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: GoogleFonts.inter(fontSize: 11.5, color: muted),
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                   tooltip: 'List View',
-                                   onPressed: () {
-                                     setState(() {
-                                       _currentViewMode = 'list';
-                                     });
-                                   },
-                                   icon: Icon(
-                                     Icons.reorder_rounded,
-                                     size: 18,
-                                     color: _currentViewMode == 'list' ? green : dark,
-                                   ),
-                                   style: IconButton.styleFrom(
-                                     backgroundColor: _currentViewMode == 'list' ? green.withValues(alpha: 0.15) : Colors.white,
-                                     side: BorderSide(color: _currentViewMode == 'list' ? green : Colors.black.withValues(alpha: 0.1)),
-                                     padding: const EdgeInsets.all(8),
-                                   ),
-                                 ),
-                                 const SizedBox(width: 6),
-                                 IconButton(
-                                   tooltip: 'Grid View',
-                                   onPressed: () {
-                                     setState(() {
-                                       _currentViewMode = 'grid';
-                                     });
-                                   },
-                                   icon: Icon(
-                                     Icons.grid_view_rounded,
-                                     size: 18,
-                                     color: _currentViewMode == 'grid' ? green : dark,
-                                   ),
-                                   style: IconButton.styleFrom(
-                                     backgroundColor: _currentViewMode == 'grid' ? green.withValues(alpha: 0.15) : Colors.white,
-                                     side: BorderSide(color: _currentViewMode == 'grid' ? green : Colors.black.withValues(alpha: 0.1)),
-                                     padding: const EdgeInsets.all(8),
-                                   ),
-                                 ),
-                                 const SizedBox(width: 8),
-                                 OutlinedButton.icon(
-                                   onPressed: () {
-                                     setState(() {
-                                       _currentViewMode = 'map';
-                                     });
-                                   },
-                                   icon: Icon(
-                                     Icons.map_outlined,
-                                     size: 16,
-                                     color: _currentViewMode == 'map' ? green : dark,
-                                   ),
-                                   label: Text(
-                                     isMobile ? 'Map' : 'Map View',
-                                     style: TextStyle(
-                                       color: _currentViewMode == 'map' ? green : dark,
-                                       fontWeight: _currentViewMode == 'map' ? FontWeight.bold : FontWeight.normal,
-                                     ),
-                                   ),
-                                   style: OutlinedButton.styleFrom(
-                                     backgroundColor: _currentViewMode == 'map' ? green.withValues(alpha: 0.15) : Colors.white,
-                                     foregroundColor: _currentViewMode == 'map' ? green : dark,
-                                     side: BorderSide(color: _currentViewMode == 'map' ? green : Colors.black.withValues(alpha: 0.12)),
-                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                   ),
-                                 ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                // Category Chips + Filters & Sort Button
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 12),
+                    child: _buildCategoryAndFilterRow(isMobile),
+                  ),
+                ),
 
-                      // Produce View Section (Grid / List / Map Modes)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                // Market Demand & Transport Unified Banner
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 16),
+                    child: _buildUnifiedInsightBanner(isMobile, isDemo, trucksCount),
+                  ),
+                ),
+
+                // Produce View Section (Grid / List / Map Modes)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 20),
                         sliver: displayedProducts.isEmpty
                             ? SliverToBoxAdapter(
                                 child: Container(
@@ -1908,9 +1810,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                      : SliverGrid(
                                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                            crossAxisCount: crossAxisCount,
-                                           crossAxisSpacing: 14,
-                                           mainAxisSpacing: 14,
-                                           mainAxisExtent: isMobile ? 410 : 360,
+                                           crossAxisSpacing: isMobile ? 10 : 16,
+                                           mainAxisSpacing: isMobile ? 12 : 16,
+                                           mainAxisExtent: isMobile ? 250 : 272,
                                          ),
                                          delegate: SliverChildBuilderDelegate(
                                            (context, index) {
@@ -2012,163 +1914,47 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                        ),
                       ),
 
-                      // Functional Load More Button
-                      SliverToBoxAdapter(
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 24),
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                setState(() {
-                                  if (_visibleItemCount < allMatchingProducts.length) {
-                                    _visibleItemCount += 8;
-                                  } else {
-                                    _visibleItemCount = 8;
-                                  }
-                                });
-                              },
-                              icon: Icon(
-                                _visibleItemCount < allMatchingProducts.length
-                                    ? Icons.keyboard_arrow_down_rounded
-                                    : Icons.keyboard_arrow_up_rounded,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _visibleItemCount < allMatchingProducts.length
-                                    ? 'Load More Listings (${allMatchingProducts.length - _visibleItemCount} remaining)'
-                                    : 'Show Less Listings',
-                                style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: dark,
-                                backgroundColor: Colors.white,
-                                side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Bottom Feature Highlights Cards (4 columns)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isSmall = constraints.maxWidth < 750;
-                              if (isSmall) {
-                                return Column(
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _buildFeatureHighlightCard(
-                                            Icons.verified_user_outlined,
-                                            'Verified Users',
-                                            'All farmers and buyers verified',
-                                            onTap: () => _showVerifiedUsersDialog(context),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: _buildFeatureHighlightCard(
-                                            Icons.lock_outline_rounded,
-                                            'Secure Transactions',
-                                            'Safe escrow & mobile payments',
-                                            onTap: () => ref.read(appStateProvider.notifier).setNavIndex(6),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: _buildFeatureHighlightCard(
-                                            Icons.auto_awesome_outlined,
-                                            'Smart Matching',
-                                            'AI connects buyers & sellers',
-                                            onTap: () => ref.read(appStateProvider.notifier).setNavIndex(2),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: _buildFeatureHighlightCard(
-                                            Icons.local_shipping_outlined,
-                                            'Fast Delivery',
-                                            'Connected with transporters',
-                                            onTap: () => ref.read(appStateProvider.notifier).setNavIndex(5),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                );
+                // Load More Button (shown when additional items exist or expanded)
+                if (allMatchingProducts.length > 8)
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 28),
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              if (_visibleItemCount < allMatchingProducts.length) {
+                                _visibleItemCount += 8;
+                              } else {
+                                _visibleItemCount = 8;
                               }
-
-                              return Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildFeatureHighlightCard(
-                                      Icons.verified_user_outlined,
-                                      'Verified Users',
-                                      'All farmers & buyers verified',
-                                      onTap: () => _showVerifiedUsersDialog(context),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: _buildFeatureHighlightCard(
-                                      Icons.lock_outline_rounded,
-                                      'Secure Transactions',
-                                      'Safe escrow protection',
-                                      onTap: () => ref.read(appStateProvider.notifier).setNavIndex(6),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: _buildFeatureHighlightCard(
-                                      Icons.auto_awesome_outlined,
-                                      'Smart Matching',
-                                      'AI connects trade faster',
-                                      onTap: () => ref.read(appStateProvider.notifier).setNavIndex(2),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: _buildFeatureHighlightCard(
-                                      Icons.local_shipping_outlined,
-                                      'Fast Delivery',
-                                      'Connected transporters',
-                                      onTap: () => ref.read(appStateProvider.notifier).setNavIndex(5),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
+                            });
+                          },
+                          icon: Icon(
+                            _visibleItemCount < allMatchingProducts.length
+                                ? Icons.keyboard_arrow_down_rounded
+                                : Icons.keyboard_arrow_up_rounded,
+                            size: 18,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Desktop Sidebar Panel
-                if (desktop)
-                  SizedBox(
-                    width: 360,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: _ReferenceDesktopPanel(
-                          onOpenTransport: _showNearbyTransportBottomSheet,
+                          label: Text(
+                            _visibleItemCount < allMatchingProducts.length
+                                ? 'Load More (${allMatchingProducts.length - _visibleItemCount} more)'
+                                : 'Show Less',
+                            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: dark,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFD4D4D8)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  )
+                else
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
             );
           },
@@ -2177,89 +1963,49 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     );
   }
 
-  Widget _buildTopHeaderRow(bool isMobile, int cartCount) {
-    if (isMobile) {
+  Widget _buildTopHeaderRow(bool isMobile, bool isDesktopHeader, int cartCount) {
+    if (!isDesktopHeader) {
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _buildSearchBox(),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Marketplace',
-                      style: GoogleFonts.inter(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: dark,
-                      ),
-                    ),
-                    Text(
-                      'Buy, sell and make produce across Zimbabwe.',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: muted),
-                    ),
-                  ],
+                child: OutlinedButton(
+                  onPressed: _showSellProductDialog,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: dark,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFFD4D4D8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  child: Text(
+                    'Sell Produce',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
                 ),
               ),
-              ElevatedButton.icon(
-                onPressed: _openCart,
-                icon: const Icon(Icons.shopping_cart_outlined, size: 16),
-                label: Text('Cart ($cartCount)'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: green,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _openCart,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  child: Text(
+                    'Cart ($cartCount)',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isVeryNarrow = constraints.maxWidth < 380;
-              if (isVeryNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildSearchBox(),
-                    const SizedBox(height: 8),
-                    ElevatedButton.icon(
-                      onPressed: _showSellProductDialog,
-                      icon: const Icon(Icons.add_circle_outline, size: 18),
-                      label: const Text('Sell Produce'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: green,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: _buildSearchBox()),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: _showSellProductDialog,
-                    icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Sell Produce'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: green,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
-                  ),
-                ],
-              );
-            },
           ),
         ],
       );
@@ -2267,81 +2013,52 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
 
     return Row(
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Marketplace',
-              style: GoogleFonts.inter(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: dark,
-                letterSpacing: -0.4,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Buy, sell and make produce across Zimbabwe.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: muted),
-            ),
-          ],
+        Text(
+          'Marketplace',
+          style: GoogleFonts.inter(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: dark,
+            letterSpacing: -0.4,
+          ),
         ),
         const SizedBox(width: 24),
-        Expanded(child: _buildSearchBox()),
-        const SizedBox(width: 14),
-        ElevatedButton.icon(
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: _buildSearchBox(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 24),
+        OutlinedButton(
           onPressed: _showSellProductDialog,
-          icon: const Icon(Icons.add_circle_outline, size: 18),
-          label: const Text('Sell Produce'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: green,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: dark,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFFD4D4D8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          ),
+          child: Text(
+            'Sell Produce',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
           ),
         ),
         const SizedBox(width: 10),
-        IconButton(
-          onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(2),
-          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20, color: dark),
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
-            padding: const EdgeInsets.all(10),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Badge(
-          label: const Text('3'),
-          backgroundColor: Colors.red,
-          child: IconButton(
-            onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(7),
-            icon: const Icon(Icons.notifications_none_rounded, size: 22, color: dark),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
-              padding: const EdgeInsets.all(10),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        ElevatedButton.icon(
+        ElevatedButton(
           onPressed: _openCart,
-          icon: Badge(
-            label: Text('$cartCount'),
-            isLabelVisible: cartCount > 0,
-            backgroundColor: Colors.white,
-            textColor: green,
-            child: const Icon(Icons.shopping_cart_outlined, size: 18),
-          ),
-          label: Text('Cart ($cartCount)', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           style: ElevatedButton.styleFrom(
             backgroundColor: green,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          ),
+          child: Text(
+            'Cart ($cartCount)',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
           ),
         ),
       ],
@@ -2350,311 +2067,484 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
 
   Widget _buildSearchBox() {
     return Container(
-      height: 44,
+      height: 40,
       decoration: BoxDecoration(
-        color: bgLight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFD4D4D8)),
       ),
       child: TextField(
         controller: _searchController,
         onChanged: (_) => setState(() {}),
         style: GoogleFonts.inter(fontSize: 13.5, color: dark),
         decoration: InputDecoration(
-          hintText: 'Search product, location or buyers...',
-          hintStyle: GoogleFonts.inter(fontSize: 13, color: muted),
-          prefixIcon: const Icon(Icons.search, color: muted, size: 20),
-          suffixIcon: UnconstrainedBox(
-            child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '30K',
-                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: muted),
-              ),
-            ),
-          ),
+          hintText: 'Search produce...',
+          hintStyle: GoogleFonts.inter(fontSize: 13.5, color: muted),
+          suffixIcon: const Icon(Icons.search_rounded, color: muted, size: 19),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 11),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         ),
       ),
     );
   }
 
-  Widget _buildCategoryBarRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: _categories.asMap().entries.map((entry) {
-          final index = entry.key;
-          final cat = entry.value;
-          final isSelected = _tabController.index == index;
+  Widget _buildCategoryAndFilterRow(bool isMobile) {
+    final hasActiveFilters = _selectedLocation != 'All regions' ||
+        _selectedCategoryFilter != 'All categories' ||
+        _selectedType != 'All types' ||
+        _selectedPriceRange != 'Any price' ||
+        _selectedSort != 'Recommended' ||
+        _currentViewMode != 'grid';
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: InkWell(
-              onTap: () {
-                _tabController.animateTo(index);
-                setState(() {});
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? green : Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isSelected ? green : Colors.black.withValues(alpha: 0.1),
-                  ),
-                  boxShadow: isSelected
-                      ? [BoxShadow(color: green.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))]
-                      : [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 1))],
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      cat,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? Colors.white : dark,
+    return Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: _categories.asMap().entries.map((entry) {
+                final index = entry.key;
+                final cat = entry.value;
+                final isSelected = _tabController.index == index;
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InkWell(
+                    onTap: () {
+                      _tabController.animateTo(index);
+                      setState(() {});
+                    },
+                    borderRadius: BorderRadius.circular(999),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isMobile ? 12 : 16,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected ? stoneBg : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        cat,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                          color: isSelected ? dark : const Color(0xFF3F3F46),
+                        ),
                       ),
                     ),
-                    if (cat == 'More') ...[
-                      const SizedBox(width: 4),
-                      Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: isSelected ? Colors.white : dark),
-                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        InkWell(
+          onTap: _showFiltersAndSortSheet,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: hasActiveFilters ? green : const Color(0xFFD4D4D8),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isMobile ? 'Filters' : 'Filters & Sort',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: hasActiveFilters ? green : dark,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: hasActiveFilters ? green : dark,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUnifiedInsightBanner(bool isMobile, bool isDemo, int trucksCount) {
+    final demandLink = InkWell(
+      onTap: () => _showMarketDemandReportDialog(isDemo),
+      child: Text(
+        '(View Report)',
+        style: GoogleFonts.inter(
+          fontSize: isMobile ? 12 : 13,
+          fontWeight: FontWeight.w500,
+          color: dark,
+          decoration: TextDecoration.underline,
+        ),
+      ),
+    );
+
+    final bookNowLink = InkWell(
+      onTap: _showNearbyTransportBottomSheet,
+      child: Text(
+        '(Book Now)',
+        style: GoogleFonts.inter(
+          fontSize: isMobile ? 12 : 13,
+          fontWeight: FontWeight.w500,
+          color: dark,
+          decoration: TextDecoration.underline,
+        ),
+      ),
+    );
+
+    final demandContent = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 2,
+      children: [
+        Text(
+          'Market Demand:',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 12 : 13,
+            fontWeight: FontWeight.w700,
+            color: dark,
+          ),
+        ),
+        Text(
+          isDemo ? 'Maize up 15% this week' : 'Live market baseline active',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 12 : 13,
+            color: const Color(0xFF3F3F46),
+          ),
+        ),
+        demandLink,
+      ],
+    );
+
+    final transportContent = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      runSpacing: 2,
+      children: [
+        Text(
+          'Transport:',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 12 : 13,
+            fontWeight: FontWeight.w700,
+            color: dark,
+          ),
+        ),
+        Text(
+          '$trucksCount nearby transporters available',
+          style: GoogleFonts.inter(
+            fontSize: isMobile ? 12 : 13,
+            color: const Color(0xFF3F3F46),
+          ),
+        ),
+        bookNowLink,
+      ],
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 18,
+        vertical: isMobile ? 10 : 11,
+      ),
+      decoration: BoxDecoration(
+        color: stoneBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                demandContent,
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 6),
+                  child: Divider(height: 1, color: Color(0xFFD6D3CB)),
+                ),
+                transportContent,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: demandContent),
+                Container(
+                  width: 1,
+                  height: 18,
+                  margin: const EdgeInsets.symmetric(horizontal: 18),
+                  color: const Color(0xFFD0CCC2),
+                ),
+                Expanded(child: transportContent),
+              ],
+            ),
+    );
+  }
+
+  void _showFiltersAndSortSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Filters & Sort',
+                          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: dark),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _selectedLocation = 'All regions';
+                              _selectedCategoryFilter = 'All categories';
+                              _selectedType = 'All types';
+                              _selectedPriceRange = 'Any price';
+                              _selectedSort = 'Recommended';
+                              _currentViewMode = 'grid';
+                            });
+                            setSheetState(() {});
+                          },
+                          icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                          label: const Text('Reset'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text('View Mode', style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700, color: muted)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final mode in [
+                          ('grid', 'Grid', Icons.grid_view_rounded),
+                          ('list', 'List', Icons.reorder_rounded),
+                          ('map', 'Map', Icons.map_outlined),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  setState(() => _currentViewMode = mode.$1);
+                                  setSheetState(() {});
+                                },
+                                icon: Icon(mode.$3, size: 16),
+                                label: Text(mode.$2),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: _currentViewMode == mode.$1 ? stoneBg : Colors.white,
+                                  foregroundColor: _currentViewMode == mode.$1 ? green : dark,
+                                  side: BorderSide(color: _currentViewMode == mode.$1 ? green : const Color(0xFFD4D4D8)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _sheetDropdown(
+                      'Location',
+                      _selectedLocation,
+                      ['All regions', 'Chiredzi', 'Masvingo', 'Mutare', 'Harare', 'Bulawayo'],
+                      (v) {
+                        setState(() => _selectedLocation = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _sheetDropdown(
+                      'Category',
+                      _selectedCategoryFilter,
+                      ['All categories', 'Tomatoes', 'Maize', 'Potatoes', 'Onions', 'Beans', 'Vegetables', 'Fruits', 'More'],
+                      (v) {
+                        setState(() => _selectedCategoryFilter = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _sheetDropdown(
+                      'Produce Type',
+                      _selectedType,
+                      ['All types', 'Fresh Produce', 'Organic', 'Processed'],
+                      (v) {
+                        setState(() => _selectedType = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _sheetDropdown(
+                      'Price Range',
+                      _selectedPriceRange,
+                      ['Any price', 'Under \$0.50', '\$0.50 - \$1.00', 'Above \$1.00'],
+                      (v) {
+                        setState(() => _selectedPriceRange = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _sheetDropdown(
+                      'Sort By',
+                      _selectedSort,
+                      ['Recommended', 'Lowest Price', 'Highest Price', 'Nearest Distance'],
+                      (v) {
+                        setState(() => _selectedSort = v);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: green,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text('Apply Filters', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-          );
-        }).toList(),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
-  Widget _buildFilterBarRow() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: [
-          _filterDropdownPill('Location', _selectedLocation, ['All regions', 'Chiredzi', 'Masvingo', 'Mutare', 'Harare', 'Bulawayo'], (v) => setState(() => _selectedLocation = v)),
-          const SizedBox(width: 8),
-          _filterDropdownPill('Categories', _selectedCategoryFilter, ['All categories', 'Tomatoes', 'Maize', 'Potatoes', 'Onions', 'Beans', 'Vegetables', 'Fruits'], (v) => setState(() => _selectedCategoryFilter = v)),
-          const SizedBox(width: 8),
-          _filterDropdownPill('Type', _selectedType, ['All types', 'Fresh Produce', 'Organic', 'Processed'], (v) => setState(() => _selectedType = v)),
-          const SizedBox(width: 8),
-          _filterDropdownPill('Price range', _selectedPriceRange, ['Any price', 'Under \$0.50', '\$0.50 - \$1.00', 'Above \$1.00'], (v) => setState(() => _selectedPriceRange = v)),
-          const SizedBox(width: 8),
-          _filterDropdownPill('Sort by', _selectedSort, ['Recommended', 'Lowest Price', 'Highest Distance', 'Newest'], (v) => setState(() => _selectedSort = v)),
-          const SizedBox(width: 12),
-          OutlinedButton.icon(
-            onPressed: () {
-              setState(() {
-                _selectedLocation = 'All regions';
-                _selectedCategoryFilter = 'All categories';
-                _selectedType = 'All types';
-                _selectedPriceRange = 'Any price';
-                _selectedSort = 'Recommended';
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All marketplace filters reset to default.'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-            icon: const Icon(Icons.restart_alt_rounded, size: 16, color: dark),
-            label: const Text('Reset'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: dark,
-              side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
-          ),
-        ],
+  Widget _sheetDropdown(String label, String value, List<String> options, ValueChanged<String> onChanged) {
+    return DropdownButtonFormField<String>(
+      value: value,
+      decoration: InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       ),
+      items: options.map((o) => DropdownMenuItem(value: o, child: Text(o))).toList(),
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
     );
   }
 
-  Widget _filterDropdownPill(String title, String value, List<String> options, ValueChanged<String> onChanged) {
-    return PopupMenuButton<String>(
-      onSelected: onChanged,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      itemBuilder: (context) => options.map((opt) => PopupMenuItem(value: opt, child: Text(opt))).toList(),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: bgLight,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 10, color: muted)),
-                Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: dark)),
-              ],
-            ),
-            const SizedBox(width: 6),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: muted),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showVerifiedUsersDialog(BuildContext context) {
+  void _showMarketDemandReportDialog(bool isDemo) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
-          children: const [
-            Icon(Icons.verified_user_rounded, color: green, size: 26),
-            SizedBox(width: 10),
-            Text('Verdi User Verification'),
+          children: [
+            const Icon(Icons.trending_up_rounded, color: green),
+            const SizedBox(width: 8),
+            Text('Market Demand Report', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 17)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'All farmers, buyers, and transporters on Verdi undergo 3-tier verification:',
-              style: TextStyle(fontSize: 13.5, height: 1.4),
-            ),
-            SizedBox(height: 14),
-            Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: green, size: 18),
-                SizedBox(width: 8),
-                Expanded(child: Text('National ID / Passport Verification', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold))),
-              ],
-            ),
-            SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: green, size: 18),
-                SizedBox(width: 8),
-                Expanded(child: Text('Farm GPS Location Polygon Audit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold))),
-              ],
-            ),
-            SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: green, size: 18),
-                SizedBox(width: 8),
-                Expanded(child: Text('Protected Bank & Escrow Settlement KYC', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold))),
-              ],
-            ),
-          ],
+          children: isDemo
+              ? [
+                  _demandDialogRow('Tomatoes', 'High demand', '+12%', green),
+                  const SizedBox(height: 8),
+                  _demandDialogRow('Maize', 'High demand', '+15%', green),
+                  const SizedBox(height: 8),
+                  _demandDialogRow('Potatoes', 'Moderate demand', '+3%', Colors.orange),
+                  const SizedBox(height: 8),
+                  _demandDialogRow('Onions', 'Stable supply', '-3%', Colors.red),
+                ]
+              : [
+                  Text(
+                    'Live auction telemetry baseline normal. No abnormal regional demand volatility detected.',
+                    style: GoogleFonts.inter(fontSize: 13, color: muted),
+                  ),
+                ],
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(appStateProvider.notifier).setNavIndex(3);
+            },
+            child: const Text('Full Analytics'),
+          ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: green,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Understand & Close'),
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(backgroundColor: green, foregroundColor: Colors.white),
+            child: const Text('Close'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFeatureHighlightCard(IconData icon, String title, String subtitle, {VoidCallback? onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+  Widget _demandDialogRow(String crop, String status, String change, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(crop, style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: dark, fontSize: 13)),
+                Text(status, style: GoogleFonts.inter(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
+              ],
             ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: green.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: green, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800, color: dark)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.inter(fontSize: 10.5, color: muted)),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          Text(change, style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: color, fontSize: 13)),
+        ],
       ),
     );
   }
 }
 
-class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final Widget child;
-  final double minHeight;
-  final double maxHeight;
-
-  _StickyHeaderDelegate({
-    required this.child,
-    required this.minHeight,
-    required this.maxHeight,
-  });
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SizedBox.expand(child: child);
-  }
-
-  @override
-  double get maxExtent => maxHeight;
-
-  @override
-  double get minExtent => minHeight;
-
-  @override
-  bool shouldRebuild(covariant _StickyHeaderDelegate oldDelegate) {
-    return oldDelegate.child != child ||
-        oldDelegate.minHeight != minHeight ||
-        oldDelegate.maxHeight != maxHeight;
-  }
-}
-
-class _MarketplaceProductCard extends ConsumerStatefulWidget {
+class _MarketplaceProductCard extends StatelessWidget {
   final MarketplaceProduct product;
   final VoidCallback onAddToCart;
   final VoidCallback onViewDetails;
@@ -2672,217 +2562,177 @@ class _MarketplaceProductCard extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_MarketplaceProductCard> createState() => _MarketplaceProductCardState();
-}
-
-class _MarketplaceProductCardState extends ConsumerState<_MarketplaceProductCard> {
-  bool isFavorite = false;
-
-  @override
   Widget build(BuildContext context) {
-    final p = widget.product;
+    final p = product;
+    final priceParts = p.price.split('/');
+    final mainPrice = priceParts.first.trim();
+    final unitSuffix = priceParts.length > 1 ? '/ ${priceParts.sublist(1).join('/').trim()}' : '';
+    final compactQuantity = p.quantity.replaceAll(' available', '').trim();
+    final pad = isMobile ? 10.0 : 14.0;
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A0F172A),
-            blurRadius: 12,
-            offset: Offset(0, 4),
+            color: Color(0x08000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image Stack Container with category badge, distance pill & favorite button
-            SizedBox(
-              height: widget.isMobile ? 135 : 148,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: p.imageUrl.startsWith('data:image')
-                        ? Image.memory(
-                            base64Decode(p.imageUrl.split(',').last),
-                            fit: BoxFit.cover,
-                          )
-                        : (p.imageUrl.startsWith('assets/')
-                            ? Image.asset(
-                                p.imageUrl,
-                                fit: BoxFit.cover,
-                              )
-                            : CachedNetworkImage(
-                                imageUrl: p.imageUrl,
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => Container(
-                                  color: Colors.grey.shade100,
-                                  child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                ),
-                                errorWidget: (context, url, error) => Container(
-                                  color: Colors.grey.shade100,
-                                  child: const Icon(Icons.broken_image_outlined, color: Colors.grey),
-                                ),
-                              )),
-                  ),
-
-                  // Top Gradient Overlay for readability
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 48,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.black54, Colors.transparent],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
+            // Product Image with top-right distance pill
+            GestureDetector(
+              onTap: onViewDetails,
+              child: SizedBox(
+                height: isMobile ? 112 : 138,
+                width: double.infinity,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: p.imageUrl.startsWith('data:image')
+                          ? Image.memory(
+                              base64Decode(p.imageUrl.split(',').last),
+                              fit: BoxFit.cover,
+                            )
+                          : (p.imageUrl.startsWith('assets/')
+                              ? Image.asset(
+                                  p.imageUrl,
+                                  fit: BoxFit.cover,
+                                )
+                              : CachedNetworkImage(
+                                  imageUrl: p.imageUrl,
+                                  fit: BoxFit.cover,
+                                  placeholder: (context, url) => Container(
+                                    color: Colors.grey.shade100,
+                                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                  ),
+                                  errorWidget: (context, url, error) => Container(
+                                    color: Colors.grey.shade100,
+                                    child: const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                                  ),
+                                )),
                     ),
-                  ),
 
-                  // Category Badge (Top Left)
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _MarketplacePageState.green,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        p.category,
-                        style: GoogleFonts.inter(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-
-                  // Distance Chip (Bottom Right)
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.location_on, size: 10, color: Colors.white),
-                          const SizedBox(width: 3),
-                          Text(
-                            p.distance,
-                            style: GoogleFonts.inter(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Favorite Heart Button (Top Right)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          isFavorite = !isFavorite;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.92),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          size: 15,
-                          color: isFavorite ? Colors.red : const Color(0xFF0F172A),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Delete button for owners/admins
-                  if (widget.canDelete && widget.onDelete != null)
+                    // Distance Pill (Top Right)
                     Positioned(
-                      top: 6,
-                      left: 70,
-                      child: GestureDetector(
-                        onTap: widget.onDelete,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.92),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.delete_outline, size: 15, color: Colors.red),
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: _MarketplacePageState.green,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.location_on, size: 11, color: Colors.white),
+                            const SizedBox(width: 3),
+                            Text(
+                              p.distance,
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                ],
+
+                    // Delete button for owners/admins
+                    if (canDelete && onDelete != null)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: GestureDetector(
+                          onTap: onDelete,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.delete_outline, size: 15, color: Colors.red),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
 
             // Card Body Content
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.fromLTRB(pad, 10, pad, pad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: _MarketplacePageState.dark,
-                        letterSpacing: -0.2,
+                    // Row 1: Name + Price
+                    InkWell(
+                      onTap: onViewDetails,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: isMobile ? 13 : 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: _MarketplacePageState.dark,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          RichText(
+                            maxLines: 1,
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: mainPrice,
+                                  style: GoogleFonts.inter(
+                                    fontSize: isMobile ? 13 : 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _MarketplacePageState.green,
+                                  ),
+                                ),
+                                if (unitSuffix.isNotEmpty)
+                                  TextSpan(
+                                    text: ' $unitSuffix',
+                                    style: GoogleFonts.inter(
+                                      fontSize: isMobile ? 10.5 : 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: const Color(0xFF3F3F46),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      p.description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 11.5,
-                        color: _MarketplacePageState.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      p.price,
-                      style: GoogleFonts.inter(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: _MarketplacePageState.green,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
+
+                    // Row 2: Seller + Verified + Available Quantity
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 8.5,
-                          backgroundColor: _MarketplacePageState.green.withOpacity(0.18),
-                          child: Text(
-                            p.seller.substring(0, 1),
-                            style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: _MarketplacePageState.green),
-                          ),
-                        ),
-                        const SizedBox(width: 5),
+                        const Icon(Icons.check_circle, size: 13, color: Color(0xFF71717A)),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Row(
                             children: [
@@ -2891,56 +2741,57 @@ class _MarketplaceProductCardState extends ConsumerState<_MarketplaceProductCard
                                   p.seller,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: _MarketplacePageState.dark),
+                                  style: GoogleFonts.inter(
+                                    fontSize: isMobile ? 10.5 : 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF52525B),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 3),
-                              const Icon(Icons.verified_rounded, size: 12, color: _MarketplacePageState.green),
+                              const Icon(Icons.verified, size: 12, color: Color(0xFF71717A)),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${p.location} • ${p.quantity}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(fontSize: 10.5, color: _MarketplacePageState.muted),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: widget.onViewDetails,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: _MarketplacePageState.dark,
-                              side: const BorderSide(color: Color(0xFFE2E8F0)),
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text(
-                              'View Details',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
                         const SizedBox(width: 6),
-                        IconButton(
-                          onPressed: widget.onAddToCart,
-                          icon: const Icon(Icons.add_shopping_cart_rounded, size: 18, color: Colors.white),
-                          style: IconButton.styleFrom(
-                            backgroundColor: _MarketplacePageState.green,
-                            padding: const EdgeInsets.all(9),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                        Text(
+                          compactQuantity,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: isMobile ? 10.5 : 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF3F3F46),
                           ),
                         ),
                       ],
+                    ),
+
+                    const Spacer(),
+
+                    // Row 3: Full-width + Add button
+                    SizedBox(
+                      width: double.infinity,
+                      height: isMobile ? 34 : 38,
+                      child: ElevatedButton(
+                        onPressed: onAddToCart,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _MarketplacePageState.green,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          '+ Add',
+                          style: GoogleFonts.inter(
+                            fontSize: isMobile ? 12.5 : 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -2949,304 +2800,6 @@ class _MarketplaceProductCardState extends ConsumerState<_MarketplaceProductCard
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ReferenceDesktopPanel extends ConsumerWidget {
-  final VoidCallback onOpenTransport;
-
-  const _ReferenceDesktopPanel({required this.onOpenTransport});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isDemo = ref.watch(isDemoModeProvider);
-    final trucks = ref.watch(trucksListProvider);
-
-    return Column(
-      children: [
-        // Top High Demand Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: const Text('🌾', style: TextStyle(fontSize: 20)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'High demand for maize',
-                      style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark),
-                    ),
-                    Text(
-                      'Rise of 15% in a week',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: _MarketplacePageState.muted),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton(
-                onPressed: () {
-                  ref.read(appStateProvider.notifier).setNavIndex(3);
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.orange.shade800,
-                  side: BorderSide(color: Colors.orange.shade200),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                child: const Text('See Trends', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Transport Assistance Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: const Text('🚚', style: TextStyle(fontSize: 20)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Transport assistance',
-                      style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark),
-                    ),
-                    Text(
-                      isDemo ? '${trucks.length} transporters nearby' : '${trucks.length} live transporters registered',
-                      style: GoogleFonts.inter(fontSize: 11.5, color: _MarketplacePageState.muted),
-                    ),
-                  ],
-                ),
-              ),
-              ElevatedButton(
-                onPressed: onOpenTransport,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade600,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                child: const Text('Book Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Market Demand Section Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Market Demand',
-                    style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      ref.read(appStateProvider.notifier).setNavIndex(3);
-                    },
-                    child: Text('View full report', style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.muted)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (isDemo) ...[
-                _demandRow('🍅', 'Tomatoes', 'High demand', '+12%', Colors.green),
-                const SizedBox(height: 10),
-                _demandRow('🌽', 'Maize', 'High demand', '+8%', Colors.green),
-                const SizedBox(height: 10),
-                _demandRow('🥔', 'Potatoes', 'Moderate demand', '+3%', Colors.orange),
-                const SizedBox(height: 10),
-                _demandRow('🧅', 'Others', 'Low demand', '-3%', Colors.red),
-              ] else ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'No market demand volatility detected. Live auction telemetry baseline normal.',
-                    style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.muted, fontWeight: FontWeight.w600),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Transport Near You Card (Demo vs Live Account Filtering)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Transport Near You',
-                    style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark),
-                  ),
-                  TextButton(
-                    onPressed: onOpenTransport,
-                    child: Text('View all', style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.muted)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (isDemo) ...[
-                _transportRow('Towarda Logistics', '4.8 • 2 km away', onOpenTransport),
-                const SizedBox(height: 10),
-                _transportRow('Speedy Movers', '4.8 • 5 km away', onOpenTransport),
-                const SizedBox(height: 10),
-                _transportRow('ZimFast Transport', '4.7 • 8 km away', onOpenTransport),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: onOpenTransport,
-                  child: Text(
-                    '+7 transport providers available >',
-                    style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.green, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ] else ...[
-                if (trucks.isNotEmpty) ...[
-                  ...trucks.take(3).map((t) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _transportRow('${t.driver} (${t.vehicle})', '${t.rating.toStringAsFixed(1)} • ${t.from}', onOpenTransport),
-                      )),
-                  TextButton(
-                    onPressed: onOpenTransport,
-                    child: Text(
-                      'View all registered transporters (${trucks.length}) >',
-                      style: GoogleFonts.inter(fontSize: 12, color: _MarketplacePageState.green, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 12),
-                  const Icon(Icons.local_shipping_outlined, size: 36, color: _MarketplacePageState.muted),
-                  const SizedBox(height: 8),
-                  Text(
-                    'No Transporters Registered Yet',
-                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _MarketplacePageState.dark),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'When real transport providers register on your live platform, they will appear here.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(fontSize: 11.5, color: _MarketplacePageState.muted),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _demandRow(String emoji, String title, String tag, String change, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: _MarketplacePageState.bgLight,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark)),
-                Text(tag, style: GoogleFonts.inter(fontSize: 10.5, color: color, fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-          Text(change, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: color)),
-        ],
-      ),
-    );
-  }
-
-  Widget _transportRow(String name, String details, VoidCallback onBook) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.blue.shade50,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(Icons.local_shipping_outlined, size: 16, color: Colors.blue.shade700),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800, color: _MarketplacePageState.dark)),
-              Text(details, style: GoogleFonts.inter(fontSize: 10.5, color: _MarketplacePageState.muted)),
-            ],
-          ),
-        ),
-        OutlinedButton(
-          onPressed: onBook,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: _MarketplacePageState.green,
-            side: const BorderSide(color: _MarketplacePageState.green),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          child: const Text('Book', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-        ),
-      ],
     );
   }
 }

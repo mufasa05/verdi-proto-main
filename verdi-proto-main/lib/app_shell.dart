@@ -43,13 +43,58 @@ import 'core/enums/verdi_screen.dart';
 import 'state/app_state.dart';
 import 'features/auth/state/auth_state.dart';
 
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final List<int> _navHistory = [];
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  void _navigateTo(int index) {
+    final current = ref.read(appStateProvider).navIndex;
+    if (current != index) {
+      if (_navHistory.isEmpty || _navHistory.last != current) {
+        _navHistory.add(current);
+      }
+      ref.read(appStateProvider.notifier).setNavIndex(index);
+    }
+  }
+
+  void _goBack() {
+    if (_navHistory.isNotEmpty) {
+      final prev = _navHistory.removeLast();
+      ref.read(appStateProvider.notifier).setNavIndex(prev);
+    } else {
+      final current = ref.read(appStateProvider).navIndex;
+      if (current != 0) {
+        ref.read(appStateProvider.notifier).setNavIndex(0);
+      }
+    }
+  }
+
+  int _getBottomBarIndex(int navIndex, int roleHubIndex) {
+    if (navIndex == 0) return 0;
+    if (navIndex == roleHubIndex) return 1;
+    if (navIndex == 1) return 2;
+    if (navIndex == 2) return 3;
+    return 4;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Track state navigation changes from external components (e.g. FAB, notifications)
+    ref.listen<int>(appStateProvider.select((s) => s.navIndex), (prev, next) {
+      if (prev != null && prev != next) {
+        if (_navHistory.isEmpty || _navHistory.last != prev) {
+          _navHistory.add(prev);
+        }
+      }
+    });
     final state = ref.watch(appStateProvider);
-    final notifier = ref.read(appStateProvider.notifier);
 
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 900;
@@ -88,16 +133,28 @@ class AppShell extends ConsumerWidget {
       const AgriCommunityPage(), // index 30: Agri-Community Hub
     ];
 
-    final isTransporter = state.role == UserRole.transporter;
-    final isExpert = state.role == UserRole.expert;
-    final isGovernment = state.role == UserRole.government;
-    final effectiveNavIndex = (isTransporter && state.navIndex == 0)
-        ? 5
-        : (isExpert && state.navIndex == 0)
-            ? 29
-            : (isGovernment && state.navIndex == 0)
-                ? 18
-                : state.navIndex;
+    // Dedicated single master screen per stakeholder role:
+    final int defaultRoleScreenIndex = switch (state.role) {
+      UserRole.farmer => 11,      // Farm Operations & Agronomy Hub
+      UserRole.buyer => 19,       // B2B Trade & Outgrower Desk
+      UserRole.transporter => 5,  // Carrier Console & Fleet OS
+      UserRole.expert => 29,      // Agri-Expert Master Console
+      UserRole.government => 18,  // Ministry Command Portal
+      UserRole.consumer => 1,     // Marketplace
+      UserRole.admin => 0,        // Home / All Modules
+    };
+
+    final (roleHubLabel, roleHubIcon, roleHubSelectedIcon) = switch (state.role) {
+      UserRole.farmer => ('Farm Hub', Icons.agriculture_outlined, Icons.agriculture_rounded),
+      UserRole.buyer => ('Trade Hub', Icons.business_center_outlined, Icons.business_center_rounded),
+      UserRole.transporter => ('Carrier OS', Icons.local_shipping_outlined, Icons.local_shipping_rounded),
+      UserRole.expert => ('Expert Desk', Icons.psychology_outlined, Icons.psychology_rounded),
+      UserRole.government => ('Ministry', Icons.account_balance_outlined, Icons.account_balance_rounded),
+      UserRole.consumer => ('My Orders', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
+      UserRole.admin => ('Command', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded),
+    };
+
+    final safeNavIndex = state.navIndex.clamp(0, pages.length - 1);
 
     return ChangeNotifierProvider<WeatherProvider>(
       create: (_) {
@@ -113,20 +170,14 @@ class AppShell extends ConsumerWidget {
             selectedIndex: state.navIndex,
             notificationBadge: alertCount > 0 ? '$alertCount' : null,
             onSelect: (index) {
-              notifier.setNavIndex(index);
+              _navigateTo(index);
               if (!isDesktop) {
-                Navigator.pop(context); // Close drawer on mobile
+                Navigator.of(context).pop(); // Close drawer on mobile
               }
             },
           );
 
           final isDark = Theme.of(context).brightness == Brightness.dark;
-
-          if (state.role == UserRole.government) {
-            return const GlobalVoiceAgentOverlay(
-              child: GovernmentPage(),
-            );
-          }
 
           if (isDesktop) {
             return GlobalVoiceAgentOverlay(
@@ -137,7 +188,7 @@ class AppShell extends ConsumerWidget {
                     sidebar,
                     VerticalDivider(width: 1, color: isDark ? const Color(0xFF1E293B) : Colors.black12),
                     Expanded(
-                      child: IndexedStack(index: effectiveNavIndex, children: pages),
+                      child: IndexedStack(index: safeNavIndex, children: pages),
                     ),
                   ],
                 ),
@@ -145,112 +196,133 @@ class AppShell extends ConsumerWidget {
             );
           }
 
-          final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
           final currentScreenTitle = VerdiScreen.fromIndex(state.navIndex).title;
 
           return GlobalVoiceAgentOverlay(
-            child: Scaffold(
-              key: scaffoldKey,
-              appBar: AppBar(
-                leading: state.navIndex != 0
-                    ? IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => notifier.setNavIndex(0),
-                        tooltip: 'Return to Home',
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.menu),
-                        tooltip: 'All Modules',
-                        onPressed: () => scaffoldKey.currentState?.openDrawer(),
-                      ),
-                title: Text(
-                  currentScreenTitle,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                actions: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      IconButton(
-                        onPressed: () {
-                          notifier.setNavIndex(7); // Go to notifications/alerts
-                        },
-                        icon: const Icon(Icons.notifications_none_outlined),
-                        tooltip: 'Notifications',
-                      ),
-                      if (alertCount > 0)
-                        Positioned(
-                          right: 6,
-                          top: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF16A34A),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.white, width: 1.5),
-                            ),
-                            child: Text(
-                              '$alertCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+            child: PopScope(
+              canPop: _navHistory.isEmpty && state.navIndex == 0,
+              onPopInvokedWithResult: (didPop, result) {
+                if (didPop) return;
+                _goBack();
+              },
+              child: Scaffold(
+                key: _scaffoldKey,
+                appBar: AppBar(
+                  leading: (state.navIndex != 0 || _navHistory.isNotEmpty)
+                      ? IconButton(
+                          icon: const Icon(Icons.arrow_back),
+                          onPressed: _goBack,
+                          tooltip: 'Go Back',
+                        )
+                      : IconButton(
+                          icon: const Icon(Icons.menu),
+                          tooltip: 'All Modules',
+                          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                        ),
+                  title: Text(
+                    currentScreenTitle,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  actions: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            _navigateTo(7); // Notifications/Alerts
+                          },
+                          icon: const Icon(Icons.notifications_none_outlined),
+                          tooltip: 'Notifications',
+                        ),
+                        if (alertCount > 0)
+                          Positioned(
+                            right: 6,
+                            top: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF16A34A),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              child: Text(
+                                '$alertCount',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                  if (state.navIndex != 0)
+                      ],
+                    ),
+                    if (state.navIndex != 0)
+                      IconButton(
+                        icon: const Icon(Icons.home_outlined),
+                        tooltip: 'Return to Home',
+                        onPressed: () => _navigateTo(0),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.grid_view_outlined),
                       tooltip: 'All Modules',
-                      onPressed: () => scaffoldKey.currentState?.openDrawer(),
+                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                     ),
-                ],
-              ),
-              drawer: Drawer(child: sidebar),
-              body: IndexedStack(index: effectiveNavIndex, children: pages),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: state.navIndex > 3 ? 0 : state.navIndex,
-                onDestinationSelected: (idx) {
-                  if (idx == 3) {
-                    // Open full drawer menu for all modules
-                    scaffoldKey.currentState?.openDrawer();
-                  } else {
-                    notifier.setNavIndex(idx);
-                  }
-                },
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.storefront_outlined),
-                    selectedIcon: Icon(Icons.storefront_rounded),
-                    label: 'Market',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.chat_bubble_outline),
-                    selectedIcon: Icon(Icons.chat_bubble_rounded),
-                    label: 'Chats',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.grid_view_outlined),
-                    selectedIcon: Icon(Icons.grid_view_rounded),
-                    label: 'Modules',
-                  ),
-                ],
+                  ],
+                ),
+                drawer: Drawer(child: sidebar),
+                body: IndexedStack(index: safeNavIndex, children: pages),
+                bottomNavigationBar: NavigationBar(
+                  selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
+                  onDestinationSelected: (destIdx) {
+                    if (destIdx == 0) {
+                      _navigateTo(0); // Home
+                    } else if (destIdx == 1) {
+                      _navigateTo(defaultRoleScreenIndex); // Role Hub
+                    } else if (destIdx == 2) {
+                      _navigateTo(1); // Marketplace
+                    } else if (destIdx == 3) {
+                      _navigateTo(2); // Chats
+                    } else if (destIdx == 4) {
+                      _scaffoldKey.currentState?.openDrawer();
+                    }
+                  },
+                  destinations: [
+                    const NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: 'Home',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(roleHubIcon),
+                      selectedIcon: Icon(roleHubSelectedIcon),
+                      label: roleHubLabel,
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.storefront_outlined),
+                      selectedIcon: Icon(Icons.storefront_rounded),
+                      label: 'Market',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.chat_bubble_outline),
+                      selectedIcon: Icon(Icons.chat_bubble_rounded),
+                      label: 'Chats',
+                    ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view_rounded),
+                      label: 'Modules',
+                    ),
+                  ],
+                ),
               ),
             ),
           );
-      },
+        },
       ),
     );
   }
@@ -282,6 +354,9 @@ class Sidebar extends ConsumerWidget {
     _SidebarMenuItem(index: 5, label: 'Verdi Logistics OS', icon: LucideIcons.truck),
     _SidebarMenuItem(index: 6, label: 'Payments', icon: LucideIcons.creditCard),
     _SidebarMenuItem(index: 7, label: 'Notifications', icon: LucideIcons.bell),
+    _SidebarMenuItem(index: 8, label: 'National Irrigation & Dams', icon: LucideIcons.droplets),
+    _SidebarMenuItem(index: 9, label: 'Smart Irrigation', icon: LucideIcons.droplets),
+    _SidebarMenuItem(index: 10, label: 'Drone Inspection', icon: LucideIcons.plane),
     _SidebarMenuItem(
       index: 11,
       label: 'Farm Operations',
@@ -329,53 +404,90 @@ class Sidebar extends ConsumerWidget {
     final isCreatorAdmin = user?.id == 'admin_creator' || user?.email == 'creator@verdi.ag';
 
     // Filter items based on stakeholder role visibility rules:
-    final filteredItems = _sidebarItems.where((item) {
-      if (role == UserRole.admin) return true;
-      if (isCreatorAdmin && item.index == 23) return true;
-
-      // Shared/Universal modules: Home, Marketplace, My Chats, AI Assistant (28), Settings, Community Hub
-      if (item.index == 0 ||
-          item.index == 1 ||
-          item.index == 2 ||
-          item.index == 28 ||
-          item.index == 21 ||
-          item.index == 30) {
-        return true;
-      }
-
+    // Super Admin retains all 31 modules completely untouched.
+    // Non-admin roles each have their primary master screen + essential operational modules.
+    final List<_SidebarMenuItem> filteredItems;
+    if (role == UserRole.admin || isCreatorAdmin) {
+      filteredItems = _sidebarItems;
+    } else {
       switch (role) {
         case UserRole.farmer:
-          return item.index == 7 ||
-              item.index == 11 ||
-              item.index == 13 ||
-              item.index == 17 ||
-              item.index == 20 ||
-              item.index == 24;
-
-        case UserRole.expert:
-          return item.index == 29 ||
-              item.index == 7 ||
-              item.index == 11 ||
-              item.index == 17 ||
-              item.index == 20 ||
-              item.index == 24;
-
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 11, label: 'Farm Operations Hub', icon: LucideIcons.hammer),
+            _SidebarMenuItem(index: 17, label: 'Weather Forecast', icon: LucideIcons.cloud),
+            _SidebarMenuItem(index: 9, label: 'Smart Irrigation', icon: LucideIcons.droplets),
+            _SidebarMenuItem(index: 10, label: 'Drone Inspection', icon: LucideIcons.plane),
+            _SidebarMenuItem(index: 20, label: 'Satellite Imagery', icon: LucideIcons.satellite),
+            _SidebarMenuItem(index: 15, label: 'Crop Traceability', icon: LucideIcons.link),
+            _SidebarMenuItem(index: 1, label: 'Marketplace', icon: LucideIcons.store),
+            _SidebarMenuItem(index: 2, label: 'My Chats', icon: LucideIcons.messageCircle, badge: '3'),
+            _SidebarMenuItem(index: 4, label: 'Orders & Sales', icon: LucideIcons.shoppingCart),
+            _SidebarMenuItem(index: 16, label: 'Finance & Payments', icon: LucideIcons.dollarSign),
+            _SidebarMenuItem(index: 7, label: 'Alerts & Weather', icon: LucideIcons.bell),
+            _SidebarMenuItem(index: 28, label: 'Verdi AI Assistant', icon: LucideIcons.sparkles),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
         case UserRole.buyer:
-          // Commercial Buyer (B2B): Analytics (3), Orders (4), Payments (6), Traceability (15), Trade (19)
-          return item.index == 3 || item.index == 4 || item.index == 6 || item.index == 15 || item.index == 19;
-
-        case UserRole.consumer:
-          // Consumer (End-User): Orders (4), Payments (6)
-          return item.index == 4 || item.index == 6;
-
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 19, label: 'Trade & Procurement', icon: LucideIcons.briefcase),
+            _SidebarMenuItem(index: 1, label: 'Marketplace', icon: LucideIcons.store),
+            _SidebarMenuItem(index: 4, label: 'Orders & Escrow', icon: LucideIcons.shoppingCart),
+            _SidebarMenuItem(index: 15, label: 'Batch Traceability', icon: LucideIcons.link),
+            _SidebarMenuItem(index: 16, label: 'Finance & Escrow', icon: LucideIcons.dollarSign),
+            _SidebarMenuItem(index: 2, label: 'My Chats', icon: LucideIcons.messageCircle),
+            _SidebarMenuItem(index: 7, label: 'Trade Alerts', icon: LucideIcons.bell),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
+        case UserRole.transporter:
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 5, label: 'Carrier Console', icon: LucideIcons.truck),
+            _SidebarMenuItem(index: 4, label: 'Waybills & Dispatches', icon: LucideIcons.fileText),
+            _SidebarMenuItem(index: 6, label: 'Fuel & Settlements', icon: LucideIcons.creditCard),
+            _SidebarMenuItem(index: 1, label: 'Market Cargo', icon: LucideIcons.store),
+            _SidebarMenuItem(index: 15, label: 'Chain of Custody', icon: LucideIcons.link),
+            _SidebarMenuItem(index: 2, label: 'Dispatch Comms', icon: LucideIcons.messageCircle),
+            _SidebarMenuItem(index: 7, label: 'Fleet Alerts', icon: LucideIcons.bell),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
+        case UserRole.expert:
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 29, label: 'Agri-Expert Console', icon: LucideIcons.stethoscope),
+            _SidebarMenuItem(index: 11, label: 'Field Operations', icon: LucideIcons.hammer),
+            _SidebarMenuItem(index: 2, label: 'Farmer Consultations', icon: LucideIcons.messageCircle, badge: '3'),
+            _SidebarMenuItem(index: 17, label: 'Weather Forecast', icon: LucideIcons.cloud),
+            _SidebarMenuItem(index: 10, label: 'Drone Scouting', icon: LucideIcons.plane),
+            _SidebarMenuItem(index: 20, label: 'Satellite Analysis', icon: LucideIcons.satellite),
+            _SidebarMenuItem(index: 7, label: 'Outbreak Alerts', icon: LucideIcons.bell),
+            _SidebarMenuItem(index: 28, label: 'Verdi AI Assistant', icon: LucideIcons.sparkles),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
         case UserRole.government:
-          // Sovereign Government Role: Unified National Command Console (18) and Notifications (7)
-          return item.index == 18 || item.index == 7;
-
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 18, label: 'Ministry Command', icon: LucideIcons.building2),
+            _SidebarMenuItem(index: 8, label: 'Irrigation & Dams', icon: LucideIcons.droplets),
+            _SidebarMenuItem(index: 13, label: 'Geospatial Intelligence', icon: LucideIcons.map),
+            _SidebarMenuItem(index: 15, label: 'National Traceability', icon: LucideIcons.link),
+            _SidebarMenuItem(index: 7, label: 'Emergency Alerts', icon: LucideIcons.bell),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
+        case UserRole.consumer:
+          filteredItems = const [
+            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
+            _SidebarMenuItem(index: 1, label: 'Marketplace', icon: LucideIcons.store),
+            _SidebarMenuItem(index: 4, label: 'My Orders', icon: LucideIcons.shoppingBag),
+            _SidebarMenuItem(index: 15, label: 'Food Traceability', icon: LucideIcons.link),
+            _SidebarMenuItem(index: 2, label: 'My Chats', icon: LucideIcons.messageCircle),
+            _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
+          ];
         default:
-          return false;
+          filteredItems = _sidebarItems;
       }
-    }).toList();
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sidebarBg = isDark ? const Color(0xFF0F172A) : Colors.white;
@@ -506,59 +618,49 @@ class Sidebar extends ConsumerWidget {
                     showDialog(
                       context: context,
                       builder: (context) => AlertDialog(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        title: Row(
-                          children: const [
-                            Icon(Icons.stars, color: Colors.amber, size: 28),
-                            SizedBox(width: 8),
-                            Text('Verdi Pro Benefits'),
-                          ],
-                        ),
+                        title: const Text('Upgrade to Verdi Pro'),
                         content: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
                             Text(
-                              'Unlock premium features for advanced farming & logistics:',
+                              'Scale your agricultural operations with enterprise features:',
+                              style: TextStyle(fontSize: 14),
                             ),
-                            SizedBox(height: 12),
+                            SizedBox(height: 16),
                             _ProFeature(
-                              icon: Icons.analytics_outlined,
-                              text: 'Unlimited deep analytics reports',
+                              icon: Icons.satellite_alt,
+                              text: 'Daily High-Res Satellite Imagery',
                             ),
                             _ProFeature(
-                              icon: Icons.map_outlined,
-                              text: 'Priority regional buyer map routing',
+                              icon: Icons.smart_toy,
+                              text: 'Autonomous Drone Flight Automation',
+                            ),
+                            _ProFeature(
+                              icon: Icons.hub,
+                              text: 'Full Outgrower Network ERP',
+                            ),
+                            _ProFeature(
+                              icon: Icons.qr_code_2,
+                              text: 'End-to-End Cryptographic QR Passports',
                             ),
                             _ProFeature(
                               icon: Icons.support_agent,
-                              text: '24/7 Premium agent support',
-                            ),
-                            _ProFeature(
-                              icon: Icons.flash_on,
-                              text:
-                                  'Instantly request matching logistics dispatch',
+                              text: '24/7 Dedicated Agronomist Support',
                             ),
                           ],
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context),
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(color: Colors.grey),
-                            ),
+                            child: const Text('Maybe Later'),
                           ),
                           ElevatedButton(
                             onPressed: () {
                               Navigator.pop(context);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text(
-                                    'Verdi Pro activated successfully! 🎉',
-                                  ),
+                                  content: Text('Contacting enterprise sales...'),
                                 ),
                               );
                             },
@@ -702,9 +804,11 @@ class Sidebar extends ConsumerWidget {
             ? const Border(left: BorderSide(color: Color(0xFF16A34A), width: 3))
             : null,
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-        onTap: () => onSelect(index),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+          onTap: () => onSelect(index),
         leading: Icon(
           icon,
           color: isSelected
@@ -739,6 +843,7 @@ class Sidebar extends ConsumerWidget {
                 ),
               )
             : null,
+        ),
       ),
     );
   }
@@ -751,7 +856,7 @@ class Sidebar extends ConsumerWidget {
   ) {
     final user = authState.user;
     final userName = user?.fullName ?? 'Carrier Fleet Operator';
-    final effectiveIndex = (selectedIndex == 0) ? 5 : selectedIndex;
+    final effectiveIndex = selectedIndex;
 
     const bgDark = Color(0xFF060B14);
     const cardDark = Color(0xFF0D1626);
@@ -761,11 +866,12 @@ class Sidebar extends ConsumerWidget {
     const textMuted = Color(0xFF94A3B8);
 
     final transporterItems = [
+      const _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
       const _SidebarMenuItem(index: 5, label: 'Carrier Console', icon: LucideIcons.truck),
       const _SidebarMenuItem(index: 4, label: 'Waybills & Dispatches', icon: LucideIcons.fileText),
       const _SidebarMenuItem(index: 6, label: 'Fuel & Toll Settlements', icon: LucideIcons.creditCard),
       const _SidebarMenuItem(index: 7, label: 'Fleet Telemetry Alerts', icon: LucideIcons.bell),
-      const _SidebarMenuItem(index: 28, label: 'Verdi AI Assistant', icon: LucideIcons.sparkles),
+      const _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
     ];
 
     return Container(
@@ -1044,40 +1150,43 @@ class Sidebar extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         border: isSelected ? Border.all(color: amber.withOpacity(0.4)) : null,
       ),
-      child: ListTile(
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-        onTap: () => onSelect(index),
-        leading: Icon(
-          icon,
-          color: isSelected ? amber : const Color(0xFF94A3B8),
-          size: 18,
-        ),
-        title: Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? amber : Colors.white,
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+          onTap: () => onSelect(index),
+          leading: Icon(
+            icon,
+            color: isSelected ? amber : const Color(0xFF94A3B8),
+            size: 18,
           ),
-        ),
-        trailing: badge != null
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: amber,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    color: Color(0xFF060B14),
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
+          title: Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              color: isSelected ? amber : Colors.white,
+            ),
+          ),
+          trailing: badge != null
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: amber,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ),
-              )
-            : null,
+                  child: Text(
+                    badge,
+                    style: const TextStyle(
+                      color: Color(0xFF060B14),
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                )
+              : null,
+        ),
       ),
     );
   }
