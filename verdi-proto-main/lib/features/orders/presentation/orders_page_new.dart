@@ -31,6 +31,13 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     'Traceable Batch',
   ];
 
+  final List<String> _consumerFilters = const [
+    'All',
+    'Active',
+    'Out for Delivery',
+    'Delivered',
+  ];
+
   final List<String> _transporterFilters = const [
     'All',
     'Assigned Hauls',
@@ -69,6 +76,12 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   bool _matchesFilter(OrderItem order, String filter) {
     switch (filter) {
+      case 'Active':
+        return order.status == 'Pending' ||
+            order.status == 'Confirmed' ||
+            order.status == 'In Transit';
+      case 'Out for Delivery':
+        return order.status == 'In Transit';
       case 'Pending':
       case 'Confirmed':
       case 'In Transit':
@@ -123,7 +136,22 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     return 'Keep the batch traceable and close the loop with the buyer.';
   }
 
-  List<_TimelineStep> _timelineSteps(OrderItem order) {
+  List<_TimelineStep> _timelineSteps(OrderItem order, {bool isConsumer = false}) {
+    if (isConsumer) {
+      final packedDone = order.status == 'Confirmed' ||
+          order.status == 'In Transit' ||
+          order.status == 'Delivered';
+      final transitDone =
+          order.status == 'In Transit' || order.status == 'Delivered';
+      final deliveredDone = order.status == 'Delivered';
+      return [
+        const _TimelineStep('Order Placed', true),
+        _TimelineStep('Packed', packedDone),
+        _TimelineStep('Out for Delivery', transitDone),
+        _TimelineStep('Delivered', deliveredDone),
+      ];
+    }
+
     final transitDone = order.status == 'In Transit' || order.status == 'Delivered';
     final deliveredDone = order.status == 'Delivered';
 
@@ -148,20 +176,37 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     ];
   }
 
+  bool _isConsumerRetailOrder(OrderItem order) {
+    if (order.id.startsWith('#ORD-B2B')) return false;
+    final qty = order.quantity.toUpperCase();
+    if (RegExp(r'\b(MT|TON|TONNES?)\b').hasMatch(qty)) return false;
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUser = ref.watch(authStateProvider).user;
     final currentRole = ref.watch(appStateProvider).role;
     final isTransporter = currentRole == UserRole.transporter;
+    final isEndUserCustomer = currentRole == UserRole.consumer;
     final allOrdersRaw = ref.watch(ordersListProvider);
-    final activeFilters = isTransporter ? _transporterFilters : _filters;
+    final activeFilters = isTransporter
+        ? _transporterFilters
+        : (isEndUserCustomer ? _consumerFilters : _filters);
+    if (!activeFilters.contains(_selectedFilter)) {
+      _selectedFilter = 'All';
+    }
 
     final isDemo = ref.watch(isDemoModeProvider);
+    final List<OrderItem> roleFilteredRaw = isEndUserCustomer
+        ? allOrdersRaw.where(_isConsumerRetailOrder).toList()
+        : allOrdersRaw;
+
     final List<OrderItem> allOrders;
     if (currentRole == UserRole.admin || isTransporter || isDemo) {
-      allOrders = allOrdersRaw;
+      allOrders = roleFilteredRaw;
     } else {
-      allOrders = allOrdersRaw.where((order) {
+      allOrders = roleFilteredRaw.where((order) {
         final isBuyer = order.buyer.toLowerCase() == currentUser?.fullName.toLowerCase();
         final isSupplier = order.supplier.toLowerCase() == currentUser?.fullName.toLowerCase();
         return isBuyer || isSupplier || currentUser != null;
@@ -170,7 +215,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
     final orders = _filteredOrders(allOrders);
 
-    if (_selectedOrderId == null && orders.isNotEmpty) {
+    if ((_selectedOrderId == null || !orders.any((o) => o.id == _selectedOrderId)) &&
+        orders.isNotEmpty) {
       _selectedOrderId = orders.first.id;
     }
 
@@ -196,7 +242,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 1100;
-    final isEndUserCustomer = currentRole == UserRole.consumer;
+    final totalSpendDouble = _totalDoubleValue(orders);
+    final savedVsRetail = totalSpendDouble * 0.25;
 
     final stats = isTransporter
         ? [
@@ -211,14 +258,34 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           ]
         : (isEndUserCustomer
             ? [
-                _StatData('My Grocery Orders', orders.length.toString(), Icons.shopping_basket_outlined, 'All household orders', const Color(0xFF10B981)),
-                _StatData('Harvest Packing', orders.where((order) => order.status == 'Pending' || order.status == 'Confirmed').length.toString(), Icons.hourglass_top_outlined, 'Preparing fresh harvest', Colors.amber),
-                _StatData('Out for Delivery', orders.where((order) => order.status == 'In Transit').length.toString(), Icons.delivery_dining_outlined, 'InDrive Courier en route', Colors.blue),
-                _StatData('Delivered to Door', orders.where((order) => order.status == 'Delivered').length.toString(), Icons.check_circle_outline, '100% fulfilled', Colors.teal),
-                _StatData('Total Spend', 'US\$ ${_revenueValue(orders)}', Icons.payments_outlined, 'Household grocery spend', Colors.indigo),
-                _StatData('Direct Savings', 'US\$ ${(double.tryParse(_revenueValue(orders).replaceAll(',', '')) ?? 0.0 * 0.25).toStringAsFixed(2)}', Icons.savings_outlined, 'Saved vs supermarket', Colors.green),
-                _StatData('Protected in Escrow', 'US\$ ${_unpaidValue(orders)}', Icons.lock_clock_outlined, 'Auto-refund protection', Colors.deepOrange),
-                _StatData('Freshness Rating', '5.0 ★', Icons.eco_outlined, 'Harvested <24h ago', Colors.green),
+                _StatData(
+                  'Active Deliveries',
+                  orders.where((o) => o.status == 'Pending' || o.status == 'Confirmed' || o.status == 'In Transit').length.toString(),
+                  Icons.delivery_dining_outlined,
+                  'Live doorstep tracking',
+                  const Color(0xFF2563EB),
+                ),
+                _StatData(
+                  'Completed Orders',
+                  orders.where((o) => o.status == 'Delivered').length.toString(),
+                  Icons.check_circle_outline,
+                  'Delivered fresh',
+                  const Color(0xFF16A34A),
+                ),
+                _StatData(
+                  'Freshness Rating',
+                  '4.9 ★',
+                  Icons.eco_outlined,
+                  'Harvested <24h ago',
+                  const Color(0xFF0D9488),
+                ),
+                _StatData(
+                  'Saved vs. Retail (\$)',
+                  'US\$ ${savedVsRetail.toStringAsFixed(2)}',
+                  Icons.savings_outlined,
+                  '25% farm-direct savings',
+                  const Color(0xFFF97316),
+                ),
               ]
             : [
                 _StatData('Total orders', orders.length.toString(), Icons.receipt_long_outlined, '+12% this week', const Color(0xFF10B981)),
@@ -233,24 +300,26 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
     return Scaffold(
       backgroundColor: bgLight,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: isTransporter
-            ? () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TransporterTelemetryPage()),
-                );
-              }
-            : () => _showNewOrderDialog(context, ref),
-        backgroundColor: isTransporter ? const Color(0xFF2563EB) : green,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: Icon(isTransporter ? Icons.pin_drop_outlined : Icons.add_circle_outline, size: 20),
-        label: Text(
-          isTransporter ? 'Live GPS Telemetry' : 'New Order',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
-        ),
-      ),
+      floatingActionButton: isEndUserCustomer
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: isTransporter
+                  ? () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const TransporterTelemetryPage()),
+                      );
+                    }
+                  : () => _showNewOrderDialog(context, ref),
+              backgroundColor: isTransporter ? const Color(0xFF2563EB) : green,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              icon: Icon(isTransporter ? Icons.pin_drop_outlined : Icons.add_circle_outline, size: 20),
+              label: Text(
+                isTransporter ? 'Live GPS Telemetry' : 'New Order',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -264,6 +333,8 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                   _UpgradedHeaderBanner(
                     isCompact: !isDesktop,
                     isTransporter: isTransporter,
+                    isConsumer: isEndUserCustomer,
+                    onShopProduce: () => ref.read(appStateProvider.notifier).setNavIndex(1),
                     selectedFilter: _selectedFilter,
                     filters: activeFilters,
                     controller: _searchController,
@@ -367,8 +438,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         Expanded(
                           flex: 3,
                           child: _UpgradedSectionCard(
-                            title: 'Order Queue',
-                            subtitle: '${orders.length} active shipments',
+                            title: isEndUserCustomer ? 'Recent Orders' : 'Order Queue',
+                            subtitle: isEndUserCustomer
+                                ? '${orders.length} household deliveries'
+                                : '${orders.length} active shipments',
                             child: Column(
                               children: [
                                 for (int i = 0; i < orders.length; i++) ...[
@@ -376,6 +449,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                                     order: orders[i],
                                     selected: orders[i].id == _selectedOrderId,
                                     riskLevel: _riskLevel(orders[i]),
+                                    isConsumer: isEndUserCustomer,
                                     onTap: () {
                                       setState(() => _selectedOrderId = orders[i].id);
                                     },
@@ -393,26 +467,42 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                           child: Column(
                             children: [
                               _UpgradedSectionCard(
-                                title: 'Order Command Center',
-                                subtitle: 'Real-time fulfillment control',
+                                title: isEndUserCustomer
+                                    ? 'Order Details'
+                                    : 'Order Command Center',
+                                subtitle: isEndUserCustomer
+                                    ? 'Live delivery ETA, driver & farm origin'
+                                    : 'Real-time fulfillment control',
                                 child: _UpgradedOrderDetailPanel(
                                   order: selectedOrder,
                                   recommendation: _recommendation(selectedOrder),
                                   riskLevel: _riskLevel(selectedOrder),
+                                  isConsumer: isEndUserCustomer,
                                 ),
                               ),
                               const SizedBox(height: 18),
                               _UpgradedSectionCard(
-                                title: 'Fulfillment Timeline',
-                                subtitle: 'Batch progress tracker',
-                                child: _UpgradedTimeline(steps: _timelineSteps(selectedOrder)),
+                                title: isEndUserCustomer
+                                    ? 'Delivery Progress Timeline'
+                                    : 'Fulfillment Timeline',
+                                subtitle: isEndUserCustomer
+                                    ? 'Order Placed -> Packed -> Out for Delivery -> Delivered'
+                                    : 'Batch progress tracker',
+                                child: _UpgradedTimeline(
+                                  steps: _timelineSteps(
+                                    selectedOrder,
+                                    isConsumer: isEndUserCustomer,
+                                  ),
+                                ),
                               ),
-                              const SizedBox(height: 18),
-                              _UpgradedSectionCard(
-                                title: 'Exception Watch',
-                                subtitle: 'Risk & dispute monitor',
-                                child: _UpgradedIssuePanel(order: selectedOrder),
-                              ),
+                              if (!isEndUserCustomer) ...[
+                                const SizedBox(height: 18),
+                                _UpgradedSectionCard(
+                                  title: 'Exception Watch',
+                                  subtitle: 'Risk & dispute monitor',
+                                  child: _UpgradedIssuePanel(order: selectedOrder),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -422,18 +512,25 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     Column(
                       children: [
                         _UpgradedSectionCard(
-                          title: 'Order Command Center',
-                          subtitle: 'Real-time fulfillment control',
+                          title: isEndUserCustomer
+                              ? 'Order Details'
+                              : 'Order Command Center',
+                          subtitle: isEndUserCustomer
+                              ? 'Live delivery ETA, driver & farm origin'
+                              : 'Real-time fulfillment control',
                           child: _UpgradedOrderDetailPanel(
                             order: selectedOrder,
                             recommendation: _recommendation(selectedOrder),
                             riskLevel: _riskLevel(selectedOrder),
+                            isConsumer: isEndUserCustomer,
                           ),
                         ),
                         const SizedBox(height: 18),
                         _UpgradedSectionCard(
-                          title: 'Order Queue',
-                          subtitle: '${orders.length} active shipments',
+                          title: isEndUserCustomer ? 'Recent Orders' : 'Order Queue',
+                          subtitle: isEndUserCustomer
+                              ? '${orders.length} household deliveries'
+                              : '${orders.length} active shipments',
                           child: Column(
                             children: [
                               for (int i = 0; i < orders.length; i++) ...[
@@ -441,6 +538,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                                   order: orders[i],
                                   selected: orders[i].id == _selectedOrderId,
                                   riskLevel: _riskLevel(orders[i]),
+                                  isConsumer: isEndUserCustomer,
                                   onTap: () {
                                     setState(() => _selectedOrderId = orders[i].id);
                                   },
@@ -453,19 +551,30 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                         ),
                         const SizedBox(height: 18),
                         _UpgradedSectionCard(
-                          title: 'Fulfillment Timeline',
-                          subtitle: 'Batch progress tracker',
-                          child: _UpgradedTimeline(steps: _timelineSteps(selectedOrder)),
+                          title: isEndUserCustomer
+                              ? 'Delivery Progress Timeline'
+                              : 'Fulfillment Timeline',
+                          subtitle: isEndUserCustomer
+                              ? 'Order Placed -> Packed -> Out for Delivery -> Delivered'
+                              : 'Batch progress tracker',
+                          child: _UpgradedTimeline(
+                            steps: _timelineSteps(
+                              selectedOrder,
+                              isConsumer: isEndUserCustomer,
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 18),
-                        _UpgradedSectionCard(
-                          title: 'Exception Watch',
-                          subtitle: 'Risk & dispute monitor',
-                          child: _UpgradedIssuePanel(order: selectedOrder),
-                        ),
+                        if (!isEndUserCustomer) ...[
+                          const SizedBox(height: 18),
+                          _UpgradedSectionCard(
+                            title: 'Exception Watch',
+                            subtitle: 'Risk & dispute monitor',
+                            child: _UpgradedIssuePanel(order: selectedOrder),
+                          ),
+                        ],
                       ],
                     ),
-                  const SizedBox(height: 80),
+                  SizedBox(height: isEndUserCustomer ? 24 : 80),
                 ],
               ),
             ),
@@ -475,20 +584,26 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     );
   }
 
-  String _revenueValue(List<OrderItem> orders) {
+  double _totalDoubleValue(List<OrderItem> orders) {
     final values = orders.where((order) => order.total.contains('US\$')).map((order) {
       final raw = order.total.replaceAll('US\$', '').replaceAll(',', '').trim();
-      return int.tryParse(raw) ?? 0;
-    }).toList();
-    return values.fold<int>(0, (a, b) => a + b).toString();
+      return double.tryParse(raw) ?? 0.0;
+    });
+    return values.fold<double>(0.0, (a, b) => a + b);
+  }
+
+  String _revenueValue(List<OrderItem> orders) {
+    final total = _totalDoubleValue(orders);
+    return total % 1 == 0 ? total.toStringAsFixed(0) : total.toStringAsFixed(2);
   }
 
   String _unpaidValue(List<OrderItem> orders) {
     final values = orders.where((order) => order.payment == 'Pending' || order.payment == 'Unpaid').map((order) {
       final raw = order.total.replaceAll('US\$', '').replaceAll(',', '').trim();
-      return int.tryParse(raw) ?? 0;
-    }).toList();
-    return values.fold<int>(0, (a, b) => a + b).toString();
+      return double.tryParse(raw) ?? 0.0;
+    });
+    final total = values.fold<double>(0.0, (a, b) => a + b);
+    return total % 1 == 0 ? total.toStringAsFixed(0) : total.toStringAsFixed(2);
   }
 
   String _slaScore(List<OrderItem> orders) {
@@ -621,6 +736,86 @@ void _messageBuyer(BuildContext context, WidgetRef ref, OrderItem order) {
   ref.read(appStateProvider.notifier).setNavIndex(2);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text('Opened chat thread with ${order.buyer}')),
+  );
+}
+
+void _messageDriver(BuildContext context, WidgetRef ref, OrderItem order) {
+  ref.read(chatProvider.notifier).startOrGetThread(
+        'Blessing Chisora (Delivery Driver)',
+        'Order ${order.id} · Doorstep Delivery',
+        'Hi Blessing! Checking in on delivery ${order.id} (${order.product}) to ${order.destination}.',
+        'Logistics',
+      );
+  ref.read(appStateProvider.notifier).setNavIndex(2);
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Opened delivery chat with Blessing Chisora')),
+  );
+}
+
+void _showOrderFarmOriginDialog(BuildContext context, OrderItem order) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          const Icon(Icons.verified_user_rounded, color: _OrdersPageState.green),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Verified Farm Origin',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _OrdersPageState.green.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                '${order.product} (${order.quantity}) grown & packed at ${order.supplier}.',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF15803D),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '• Origin Farm: ${order.supplier}\n• Order Receipt: ${order.id}\n• Freshness Standard: Harvested <24h before dispatch\n• Quality Check: Verified clean farmgate packhouse',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                height: 1.5,
+                color: const Color(0xFF334155),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _OrdersPageState.green,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
   );
 }
 
@@ -984,6 +1179,8 @@ void _showNewOrderDialog(BuildContext context, WidgetRef ref) {
 class _UpgradedHeaderBanner extends StatelessWidget {
   final bool isCompact;
   final bool isTransporter;
+  final bool isConsumer;
+  final VoidCallback? onShopProduce;
   final String selectedFilter;
   final List<String> filters;
   final TextEditingController controller;
@@ -996,6 +1193,8 @@ class _UpgradedHeaderBanner extends StatelessWidget {
   const _UpgradedHeaderBanner({
     required this.isCompact,
     this.isTransporter = false,
+    this.isConsumer = false,
+    this.onShopProduce,
     required this.selectedFilter,
     required this.filters,
     required this.controller,
@@ -1012,17 +1211,19 @@ class _UpgradedHeaderBanner extends StatelessWidget {
       padding: EdgeInsets.all(isCompact ? 16 : 22),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            const Color(0xFF0F172A),
-            isTransporter ? const Color(0xFF1E3A8A) : const Color(0xFF1E293B),
-          ],
+          colors: isConsumer
+              ? const [Color(0xFF16A34A), Color(0xFF0F766E)]
+              : [
+                  const Color(0xFF0F172A),
+                  isTransporter ? const Color(0xFF1E3A8A) : const Color(0xFF1E293B),
+                ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
+            color: Colors.black.withValues(alpha: 0.12),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -1042,7 +1243,11 @@ class _UpgradedHeaderBanner extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            isTransporter ? 'Freight Haulage & Dispatch Hub' : 'Order Operations Hub',
+                            isConsumer
+                                ? 'My Orders & Deliveries'
+                                : (isTransporter
+                                    ? 'Freight Haulage & Dispatch Hub'
+                                    : 'Order Operations Hub'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -1053,48 +1258,52 @@ class _UpgradedHeaderBanner extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: (isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: (isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withValues(alpha: 0.4)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981),
-                                  shape: BoxShape.circle,
+                        if (!isConsumer) ...[
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: (isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981)).withValues(alpha: 0.4)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: isTransporter ? const Color(0xFF3B82F6) : const Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isTransporter ? 'CARRIER FLEET LIVE' : 'LIVE NETWORK',
-                                style: GoogleFonts.inter(
-                                  color: isTransporter ? const Color(0xFF93C5FD) : const Color(0xFF10B981),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
+                                const SizedBox(width: 6),
+                                Text(
+                                  isTransporter ? 'CARRIER FLEET LIVE' : 'LIVE NETWORK',
+                                  style: GoogleFonts.inter(
+                                    color: isTransporter ? const Color(0xFF93C5FD) : const Color(0xFF10B981),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      isTransporter
-                          ? 'Active cargo loads, carrier dispatch slips, route waybills, and driver payout milestones.'
-                          : 'Automated batch tracking, SLA monitoring, and delivery corridor execution across Zimbabwe.',
+                      isConsumer
+                          ? 'Track your fresh farm-to-door deliveries, live driver ETAs, and verified farm origins.'
+                          : (isTransporter
+                              ? 'Active cargo loads, carrier dispatch slips, route waybills, and driver payout milestones.'
+                              : 'Automated batch tracking, SLA monitoring, and delivery corridor execution across Zimbabwe.'),
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
-                        color: const Color(0xFF94A3B8),
+                        color: isConsumer ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF94A3B8),
                         height: 1.35,
                       ),
                     ),
@@ -1103,41 +1312,85 @@ class _UpgradedHeaderBanner extends StatelessWidget {
               ),
               if (!isCompact) ...[
                 const SizedBox(width: 16),
-                _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12),
-                const SizedBox(width: 8),
-                _bannerActionButton('Sync Network', Icons.sync_outlined, onSync, Colors.white12),
-                const SizedBox(width: 8),
-                _bannerActionButton('Risk Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true),
+                if (isConsumer)
+                  ElevatedButton.icon(
+                    onPressed: onShopProduce,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(
+                      '+ Shop Produce'.replaceFirst('++', '+'),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF15803D),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    ),
+                  )
+                else ...[
+                  _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12),
+                  const SizedBox(width: 8),
+                  _bannerActionButton('Sync Network', Icons.sync_outlined, onSync, Colors.white12),
+                  const SizedBox(width: 8),
+                  _bannerActionButton('Risk Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true),
+                ],
               ],
             ],
           ),
           if (isCompact) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(child: _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12)),
-                const SizedBox(width: 8),
-                Expanded(child: _bannerActionButton('Sync', Icons.sync_outlined, onSync, Colors.white12)),
-                const SizedBox(width: 8),
-                Expanded(child: _bannerActionButton('Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true)),
-              ],
-            ),
+            if (isConsumer)
+              ElevatedButton.icon(
+                onPressed: onShopProduce,
+                icon: const Icon(Icons.storefront_outlined, size: 17),
+                label: Text(
+                  '+ Shop Produce',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF15803D),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(child: _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _bannerActionButton('Sync', Icons.sync_outlined, onSync, Colors.white12)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _bannerActionButton('Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true)),
+                ],
+              ),
           ],
           const SizedBox(height: 18),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: isConsumer ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              border: Border.all(color: Colors.white.withValues(alpha: isConsumer ? 0.28 : 0.12)),
             ),
             child: TextField(
               controller: controller,
               onChanged: onSearchChanged,
               style: GoogleFonts.inter(fontSize: 14, color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Search buyer name, product, or order ID...',
-                hintStyle: GoogleFonts.inter(fontSize: 13.5, color: const Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.search_outlined, color: Color(0xFF10B981), size: 22),
+                hintText: isConsumer
+                    ? 'Search groceries, farm name, or order ID...'
+                    : 'Search buyer name, product, or order ID...',
+                hintStyle: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  color: isConsumer ? Colors.white70 : const Color(0xFF94A3B8),
+                ),
+                prefixIcon: Icon(
+                  Icons.search_outlined,
+                  color: isConsumer ? Colors.white : const Color(0xFF10B981),
+                  size: 22,
+                ),
                 suffixIcon: controller.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 18, color: Colors.white70),
@@ -1304,12 +1557,14 @@ class _UpgradedOrderCard extends StatelessWidget {
   final OrderItem order;
   final bool selected;
   final String riskLevel;
+  final bool isConsumer;
   final VoidCallback onTap;
 
   const _UpgradedOrderCard({
     required this.order,
     required this.selected,
     required this.riskLevel,
+    this.isConsumer = false,
     required this.onTap,
   });
 
@@ -1378,7 +1633,9 @@ class _UpgradedOrderCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${order.id} • ${order.buyer}',
+                          isConsumer
+                              ? '${order.id} • ${order.supplier}'
+                              : '${order.id} • ${order.buyer}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
@@ -1440,13 +1697,35 @@ class _UpgradedOrderCard extends StatelessWidget {
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
-                    children: [
-                      _upgradedMiniTag(label: order.payment, icon: Icons.payment_outlined, isSuccess: order.payment == 'Paid'),
-                      _upgradedMiniTag(label: order.priority, icon: Icons.flag_outlined, isWarning: order.priority == 'High'),
-                      _upgradedMiniTag(label: 'Batch TR-47', icon: Icons.fact_check_outlined),
-                      if (isAtRisk)
-                        _upgradedMiniTag(label: 'Risk Alert', icon: Icons.warning_amber_rounded, isDanger: true),
-                    ],
+                    children: isConsumer
+                        ? [
+                            _upgradedMiniTag(
+                              label: order.payment,
+                              icon: Icons.payment_outlined,
+                              isSuccess: order.payment.startsWith('Paid'),
+                            ),
+                            _upgradedMiniTag(
+                              label: order.total,
+                              icon: Icons.receipt_outlined,
+                              isSuccess: true,
+                            ),
+                            InkWell(
+                              onTap: () => _showOrderFarmOriginDialog(context, order),
+                              borderRadius: BorderRadius.circular(8),
+                              child: _upgradedMiniTag(
+                                label: 'Verified Farm Origin',
+                                icon: Icons.verified_user_outlined,
+                                isSuccess: true,
+                              ),
+                            ),
+                          ]
+                        : [
+                            _upgradedMiniTag(label: order.payment, icon: Icons.payment_outlined, isSuccess: order.payment == 'Paid'),
+                            _upgradedMiniTag(label: order.priority, icon: Icons.flag_outlined, isWarning: order.priority == 'High'),
+                            _upgradedMiniTag(label: 'Batch TR-47', icon: Icons.fact_check_outlined),
+                            if (isAtRisk)
+                              _upgradedMiniTag(label: 'Risk Alert', icon: Icons.warning_amber_rounded, isDanger: true),
+                          ],
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -1525,8 +1804,14 @@ class _UpgradedOrderDetailPanel extends ConsumerWidget {
   final OrderItem order;
   final String recommendation;
   final String riskLevel;
+  final bool isConsumer;
 
-  const _UpgradedOrderDetailPanel({required this.order, required this.recommendation, required this.riskLevel});
+  const _UpgradedOrderDetailPanel({
+    required this.order,
+    required this.recommendation,
+    required this.riskLevel,
+    this.isConsumer = false,
+  });
 
   Color _statusColor() {
     switch (order.status) {
@@ -1549,6 +1834,186 @@ class _UpgradedOrderDetailPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final statusColor = _statusColor();
     final isAtRisk = riskLevel == 'High';
+
+    if (isConsumer) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.id,
+                      style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w900, color: _OrdersPageState.dark),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(order.product, style: GoogleFonts.inter(color: _OrdersPageState.muted, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                ),
+                child: Text(
+                  order.status == 'In Transit' ? 'Out for Delivery' : order.status,
+                  style: GoogleFonts.inter(
+                    color: statusColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Live Delivery ETA & Driver Card
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _OrdersPageState.green.withValues(alpha: 0.25)),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: _OrdersPageState.green.withValues(alpha: 0.15),
+                  child: const Icon(Icons.delivery_dining_rounded, color: _OrdersPageState.green),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Live Delivery ETA: ${order.eta}',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                          color: _OrdersPageState.dark,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Driver: Blessing Chisora (4.9 ★) • ${order.destination}',
+                        style: GoogleFonts.inter(fontSize: 12, color: _OrdersPageState.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Receipt Details
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _OrdersPageState.bgLight,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+            ),
+            child: Column(
+              children: [
+                _detailRow(Icons.shopping_basket_outlined, 'Basket items', order.product),
+                _detailRow(Icons.scale_outlined, 'Quantity', order.quantity),
+                _detailRow(Icons.place_outlined, 'Deliver to', order.destination),
+                _detailRow(Icons.attach_money_outlined, 'Order total', order.total, isGreen: true),
+                _detailRow(Icons.credit_card_outlined, 'Payment', order.payment),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Clickable Verified Farm Origin Badge
+          InkWell(
+            onTap: () => _showOrderFarmOriginDialog(context, order),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _OrdersPageState.green.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.verified_user_outlined, size: 18, color: _OrdersPageState.green),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Verified Farm Origin: ${order.supplier}',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: _OrdersPageState.green),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: _progressValue(order.status),
+              minHeight: 8,
+              backgroundColor: Colors.grey.shade200,
+              color: statusColor,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _messageDriver(context, ref, order),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: const Text('Message Driver'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _OrdersPageState.green,
+                    side: const BorderSide(color: _OrdersPageState.green, width: 1.5),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _showRepeatOrderDialog(context, ref, order),
+                  icon: const Icon(Icons.refresh_rounded, size: 19),
+                  label: const Text('Reorder Basket'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _OrdersPageState.green,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

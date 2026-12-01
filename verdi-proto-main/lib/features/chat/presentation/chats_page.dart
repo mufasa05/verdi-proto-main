@@ -106,22 +106,37 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
   @override
   Widget build(BuildContext context) {
     final isDemo = ref.watch(isDemoModeProvider);
+    final isConsumer = ref.watch(appStateProvider).role == UserRole.consumer;
     final chatState = ref.watch(chatProvider);
     final notifier = ref.read(chatProvider.notifier);
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 850;
 
-    // Filter out AI threads from direct stakeholder chats
+    // Filter out AI threads (and B2B wholesale contract threads for Consumer role)
     final List<ChatThread> stakeholderThreads = chatState.threads.where((t) {
       if (t.category == 'AI') return false;
+      if (isConsumer) {
+        final summary = '${t.id} ${t.title} ${t.subtitle}'.toLowerCase();
+        if (t.id == 'th_mkt_beans' ||
+            summary.contains('procurement') ||
+            summary.contains('2,500 kg') ||
+            summary.contains('sugar beans contract') ||
+            summary.contains('scania')) {
+          return false;
+        }
+      }
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         if (!t.title.toLowerCase().contains(q) && !t.subtitle.toLowerCase().contains(q)) {
           return false;
         }
       }
-      if (_selectedCategory == 'Marketplace') return t.category == 'Marketplace';
-      if (_selectedCategory == 'Logistics') return t.category == 'Logistics';
+      if (_selectedCategory == 'Marketplace' || _selectedCategory == 'Farm Sellers') {
+        return t.category == 'Marketplace';
+      }
+      if (_selectedCategory == 'Logistics' || _selectedCategory == 'Delivery Drivers') {
+        return t.category == 'Logistics';
+      }
       return true;
     }).toList();
 
@@ -152,7 +167,9 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
               children: [
                 Text('My Chats', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: _dark)),
                 Text(
-                  isDemo ? 'Sandbox Stakeholder Chats' : 'Live Stakeholder Direct Messages',
+                  isConsumer
+                      ? 'Farm Sellers & Delivery Driver Updates'
+                      : (isDemo ? 'Sandbox Stakeholder Chats' : 'Live Stakeholder Direct Messages'),
                   style: GoogleFonts.inter(fontSize: 11, color: _muted),
                 ),
               ],
@@ -165,23 +182,26 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
               children: [
                 SizedBox(
                   width: 340,
-                  child: _buildThreadSidebar(stakeholderThreads, chatState, notifier),
+                  child: _buildThreadSidebar(stakeholderThreads, chatState, notifier, isConsumer: isConsumer),
                 ),
                 const VerticalDivider(width: 1, color: _cardBorder),
                 Expanded(
                   child: activeThread != null
-                      ? _buildConversationPane(activeThread, notifier)
+                      ? _buildConversationPane(activeThread, notifier, isConsumer: isConsumer)
                       : _buildEmptyConversationView(isDemo),
                 ),
               ],
             )
           : (_activeMobileThread != null
-              ? _buildMobileConversationView(_activeMobileThread!, notifier)
-              : _buildThreadSidebar(stakeholderThreads, chatState, notifier, isMobile: true)),
+              ? _buildMobileConversationView(_activeMobileThread!, notifier, isConsumer: isConsumer)
+              : _buildThreadSidebar(stakeholderThreads, chatState, notifier, isMobile: true, isConsumer: isConsumer)),
     );
   }
 
-  Widget _buildThreadSidebar(List<ChatThread> threads, ChatState chatState, ChatNotifier notifier, {bool isMobile = false}) {
+  Widget _buildThreadSidebar(List<ChatThread> threads, ChatState chatState, ChatNotifier notifier, {bool isMobile = false, bool isConsumer = false}) {
+    final categories = isConsumer
+        ? const ['All Chats', 'Farm Sellers', 'Delivery Drivers']
+        : const ['All Chats', 'Marketplace', 'Logistics'];
     return Container(
       color: Colors.white,
       child: Column(
@@ -192,7 +212,7 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
               children: [
                 TextField(
                   decoration: InputDecoration(
-                    hintText: 'Search chats & stakeholders...',
+                    hintText: isConsumer ? 'Search farm sellers & drivers...' : 'Search chats & stakeholders...',
                     hintStyle: const TextStyle(fontSize: 12, color: _muted),
                     prefixIcon: const Icon(Icons.search, size: 18, color: _muted),
                     isDense: true,
@@ -206,7 +226,7 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['All Chats', 'Marketplace', 'Logistics'].map((cat) {
+                    children: categories.map((cat) {
                       final isSel = _selectedCategory == cat;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -293,7 +313,7 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
     );
   }
 
-  Widget _buildConversationPane(ChatThread thread, ChatNotifier notifier) {
+  Widget _buildConversationPane(ChatThread thread, ChatNotifier notifier, {bool isConsumer = false}) {
     return Container(
       color: _bg,
       child: Column(
@@ -324,11 +344,12 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.handshake_outlined, color: _green),
-                  tooltip: 'Attach Trade Offer',
-                  onPressed: () => _sendTradeOffer(notifier),
-                ),
+                if (!isConsumer)
+                  IconButton(
+                    icon: const Icon(Icons.handshake_outlined, color: _green),
+                    tooltip: 'Attach Trade Offer',
+                    onPressed: () => _sendTradeOffer(notifier),
+                  ),
               ],
             ),
           ),
@@ -353,11 +374,12 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
             ),
             child: Row(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.add_shopping_cart_outlined, color: _green),
-                  tooltip: 'Attach Trade Offer',
-                  onPressed: () => _sendTradeOffer(notifier),
-                ),
+                if (!isConsumer)
+                  IconButton(
+                    icon: const Icon(Icons.add_shopping_cart_outlined, color: _green),
+                    tooltip: 'Attach Trade Offer',
+                    onPressed: () => _sendTradeOffer(notifier),
+                  ),
                 Expanded(
                   child: TextField(
                     controller: _msgInputCtrl,
@@ -486,7 +508,7 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
     );
   }
 
-  Widget _buildMobileConversationView(ChatThread thread, ChatNotifier notifier) {
+  Widget _buildMobileConversationView(ChatThread thread, ChatNotifier notifier, {bool isConsumer = false}) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -503,7 +525,7 @@ class _ChatsPageState extends ConsumerState<ChatsPage> {
           ],
         ),
       ),
-      body: _buildConversationPane(thread, notifier),
+      body: _buildConversationPane(thread, notifier, isConsumer: isConsumer),
     );
   }
 

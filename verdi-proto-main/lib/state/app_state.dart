@@ -295,7 +295,7 @@ class AppStateNotifier extends StateNotifier<AppState> {
         initialNav = 1; // Marketplace / B2B Trade Desk
         break;
       case UserRole.transporter:
-        initialNav = 5; // Verdi Logistics OS
+        initialNav = 0; // Transporter Home (default landing view)
         break;
       case UserRole.admin:
         initialNav = 23; // Admin Command Center
@@ -307,7 +307,7 @@ class AppStateNotifier extends StateNotifier<AppState> {
         initialNav = 18; // Government Overview / Agritex M&E
         break;
       case UserRole.consumer:
-        initialNav = 1; // Direct Consumer Farm-to-Table Marketplace
+        initialNav = 0; // Consumer Home (default landing page)
         break;
     }
     state = state.copyWith(role: role, navIndex: initialNav);
@@ -360,3 +360,12 @@ final isDemoModeProvider = Provider<bool>((ref) {
 final themeModeProvider = Provider<ThemeMode>((ref) {
   return ref.watch(appStateProvider).themeMode;
 });
+
+/// Active tab inside the Transporter secondary hub:
+/// 0 = Find Loads, 1 = My Trips & Fleet
+final transporterHubTabProvider = StateProvider<int>((ref) => 0);
+
+/// Saved doorstep delivery address displayed and edited in Consumer Console
+final consumerDeliveryAddressProvider = StateProvider<String>(
+  (ref) => '14 Samora Machel Ave, Harare',
+);

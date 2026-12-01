@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     hide ChangeNotifierProvider;
@@ -21,7 +20,9 @@ import 'features/government/presentation/government_page.dart';
 import 'features/home/presentation/home_page.dart';
 import 'features/irrigation/presentation/farmer_irrigation_view.dart';
 import 'features/irrigation/presentation/government_irrigation_view.dart';
+import 'features/logistics/presentation/transporter_console_views.dart';
 import 'features/logistics/presentation/verdi_logistics_master_page.dart';
+import 'features/logistics/state/agri_logistics_state.dart';
 import 'features/marketplace/presentation/marketplace_page.dart';
 import 'features/notifications/presentation/notification_center_page.dart';
 import 'features/orders/presentation/orders_page.dart';
@@ -179,9 +180,12 @@ class _AppShellState extends ConsumerState<AppShell> {
 
           final isDark = Theme.of(context).brightness == Brightness.dark;
           final isFarmer = state.role == UserRole.farmer;
+          final isTransporter = state.role == UserRole.transporter;
+          final isConsumer = state.role == UserRole.consumer;
+          final hasCleanShell = isFarmer || isTransporter || isConsumer;
 
           if (isDesktop) {
-            if (isFarmer) {
+            if (hasCleanShell) {
               return GlobalVoiceAgentOverlay(
                 child: PopScope(
                   canPop: _navHistory.isEmpty && state.navIndex == 0,
@@ -193,7 +197,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                     backgroundColor: isDark ? const Color(0xFF070B12) : const Color(0xFFF8FAFC),
                     body: Column(
                       children: [
-                        _buildFarmerTopBar(context, safeNavIndex, alertCount, isDark),
+                        if (isFarmer)
+                          _buildFarmerTopBar(context, safeNavIndex, alertCount, isDark)
+                        else if (isTransporter)
+                          _buildTransporterTopBar(context, safeNavIndex, alertCount, isDark)
+                        else
+                          _buildConsumerTopBar(context, safeNavIndex, alertCount, isDark),
                         Expanded(
                           child: IndexedStack(index: safeNavIndex, children: pages),
                         ),
@@ -221,6 +230,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           }
 
           final currentScreenTitle = VerdiScreen.fromIndex(state.navIndex).title;
+          final transporterTab = ref.watch(transporterHubTabProvider);
 
           return GlobalVoiceAgentOverlay(
             child: PopScope(
@@ -239,7 +249,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           onPressed: _goBack,
                           tooltip: 'Go Back',
                         )
-                      : (isFarmer
+                      : (hasCleanShell
                           ? null
                           : IconButton(
                               icon: const Icon(Icons.menu),
@@ -293,6 +303,16 @@ class _AppShellState extends ConsumerState<AppShell> {
                         padding: const EdgeInsets.only(right: 8),
                         child: _buildFarmerProfileMenu(context, isDark),
                       )
+                    else if (isTransporter)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildTransporterProfileMenu(context, isDark),
+                      )
+                    else if (isConsumer)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildConsumerProfileMenu(context, isDark),
+                      )
                     else ...[
                       if (state.navIndex != 0)
                         IconButton(
@@ -308,7 +328,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                     ],
                   ],
                 ),
-                drawer: isFarmer ? null : Drawer(child: sidebar),
+                drawer: hasCleanShell ? null : Drawer(child: sidebar),
                 body: IndexedStack(index: safeNavIndex, children: pages),
                 bottomNavigationBar: isFarmer
                     ? NavigationBar(
@@ -340,7 +360,82 @@ class _AppShellState extends ConsumerState<AppShell> {
                           ),
                         ],
                       )
-                    : NavigationBar(
+                    : (isTransporter
+                        ? NavigationBar(
+                            selectedIndex: safeNavIndex == 5
+                                ? (transporterTab == 1 ? 2 : 1)
+                                : 0,
+                            onDestinationSelected: (destIdx) {
+                              if (destIdx == 0) {
+                                _navigateTo(0);
+                              } else if (destIdx == 1) {
+                                ref.read(transporterHubTabProvider.notifier).state = 0;
+                                _navigateTo(5);
+                              } else {
+                                ref.read(transporterHubTabProvider.notifier).state = 1;
+                                _navigateTo(5);
+                              }
+                            },
+                            destinations: const [
+                              NavigationDestination(
+                                icon: Icon(Icons.home_outlined),
+                                selectedIcon: Icon(Icons.home_rounded),
+                                label: 'Home',
+                              ),
+                              NavigationDestination(
+                                icon: Icon(Icons.local_shipping_outlined),
+                                selectedIcon: Icon(Icons.local_shipping_rounded),
+                                label: 'Find Loads',
+                              ),
+                              NavigationDestination(
+                                icon: Icon(Icons.route_outlined),
+                                selectedIcon: Icon(Icons.route_rounded),
+                                label: 'Trips & Fleet',
+                              ),
+                            ],
+                          )
+                        : (isConsumer
+                            ? NavigationBar(
+                                selectedIndex: safeNavIndex == 1
+                                    ? 1
+                                    : (safeNavIndex == 4
+                                        ? 2
+                                        : (safeNavIndex == 2 ? 3 : 0)),
+                                onDestinationSelected: (destIdx) {
+                                  if (destIdx == 0) {
+                                    _navigateTo(0);
+                                  } else if (destIdx == 1) {
+                                    _navigateTo(1);
+                                  } else if (destIdx == 2) {
+                                    _navigateTo(4);
+                                  } else {
+                                    _navigateTo(2);
+                                  }
+                                },
+                                destinations: const [
+                                  NavigationDestination(
+                                    icon: Icon(Icons.home_outlined),
+                                    selectedIcon: Icon(Icons.home_rounded),
+                                    label: 'Home',
+                                  ),
+                                  NavigationDestination(
+                                    icon: Icon(Icons.storefront_outlined),
+                                    selectedIcon: Icon(Icons.storefront_rounded),
+                                    label: 'Marketplace',
+                                  ),
+                                  NavigationDestination(
+                                    icon: Icon(Icons.shopping_bag_outlined),
+                                    selectedIcon: Icon(Icons.shopping_bag_rounded),
+                                    label: 'My Orders',
+                                  ),
+                                  NavigationDestination(
+                                    icon: Icon(Icons.chat_bubble_outline),
+                                    selectedIcon: Icon(Icons.chat_bubble_rounded),
+                                    label: 'My Chats',
+                                  ),
+                                ],
+                              )
+                            : NavigationBar(
                         selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
@@ -382,7 +477,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             label: 'Modules',
                           ),
                         ],
-                      ),
+                      ))),
               ),
             ),
           );
@@ -809,6 +904,730 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
   }
+
+  Widget _buildTransporterTopBar(
+    BuildContext context,
+    int safeNavIndex,
+    int alertCount,
+    bool isDark,
+  ) {
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final transporterTab = ref.watch(transporterHubTabProvider);
+    final isHome = safeNavIndex == 0;
+    final isFindLoads = safeNavIndex == 5 && transporterTab == 0;
+    final isTripsFleet = safeNavIndex == 5 && transporterTab == 1;
+
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          _buildConsoleBrandBadge(
+            badgeLabel: 'Transporter',
+            textColor: textColor,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 24),
+          _farmerNavTab(
+            label: 'Home',
+            icon: Icons.home_rounded,
+            isSelected: isHome,
+            isDark: isDark,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Find Loads',
+            icon: Icons.local_shipping_rounded,
+            isSelected: isFindLoads,
+            isDark: isDark,
+            onTap: () {
+              ref.read(transporterHubTabProvider.notifier).state = 0;
+              _navigateTo(5);
+            },
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'My Trips & Fleet',
+            icon: Icons.route_rounded,
+            isSelected: isTripsFleet,
+            isDark: isDark,
+            onTap: () {
+              ref.read(transporterHubTabProvider.notifier).state = 1;
+              _navigateTo(5);
+            },
+          ),
+          if (!isHome && safeNavIndex != 5) ...[
+            const SizedBox(width: 12),
+            TextButton.icon(
+              onPressed: _goBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+              ),
+            ),
+          ],
+          const Spacer(),
+          _buildAlertsBell(alertCount, isDark),
+          const SizedBox(width: 10),
+          _buildTransporterProfileMenu(context, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConsumerTopBar(
+    BuildContext context,
+    int safeNavIndex,
+    int alertCount,
+    bool isDark,
+  ) {
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final isHome = safeNavIndex == 0;
+    final isMarketplace = safeNavIndex == 1;
+    final isOrders = safeNavIndex == 4;
+    final isChats = safeNavIndex == 2;
+
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          _buildConsoleBrandBadge(
+            badgeLabel: 'Fresh Market',
+            textColor: textColor,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 24),
+          _farmerNavTab(
+            label: 'Home',
+            icon: Icons.home_rounded,
+            isSelected: isHome,
+            isDark: isDark,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Marketplace',
+            icon: Icons.storefront_rounded,
+            isSelected: isMarketplace,
+            isDark: isDark,
+            onTap: () => _navigateTo(1),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'My Orders',
+            icon: Icons.shopping_bag_rounded,
+            isSelected: isOrders,
+            isDark: isDark,
+            onTap: () => _navigateTo(4),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'My Chats',
+            icon: Icons.chat_bubble_rounded,
+            isSelected: isChats,
+            isDark: isDark,
+            onTap: () => _navigateTo(2),
+          ),
+          if (!isHome && !isMarketplace && !isOrders && !isChats) ...[
+            const SizedBox(width: 12),
+            TextButton.icon(
+              onPressed: _goBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+              ),
+            ),
+          ],
+          const Spacer(),
+          _buildAlertsBell(alertCount, isDark),
+          const SizedBox(width: 10),
+          _buildConsumerProfileMenu(context, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConsoleBrandBadge({
+    required String badgeLabel,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Icon(Icons.eco_rounded, color: Colors.white, size: 17),
+          ),
+          const SizedBox(width: 9),
+          Text(
+            'VERDI',
+            style: GoogleFonts.inter(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w900,
+              color: textColor,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              badgeLabel,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF16A34A),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAlertsBell(int alertCount, bool isDark) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton(
+          onPressed: () => _navigateTo(7),
+          icon: Icon(
+            Icons.notifications_none_rounded,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+          ),
+          tooltip: 'Notifications',
+        ),
+        if (alertCount > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF16A34A),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white, width: 1.2),
+              ),
+              child: Text(
+                '$alertCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTransporterProfileMenu(BuildContext context, bool isDark) {
+    final authState = ref.watch(authStateProvider);
+    final isDemo = ref.watch(isDemoModeProvider);
+    final user = authState.user;
+    final userName = user?.fullName ?? 'Carrier Operator';
+    final userEmail = user?.email ?? 'carrier@verdi.co';
+    final initials = _profileInitials(userName, fallback: 'T');
+
+    return PopupMenuButton<String>(
+      tooltip: 'Carrier Account & Menu',
+      offset: const Offset(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (value == 'kyc') {
+          showTransporterKycDialog(
+            context,
+            ref.read(agriLogisticsProvider).carrierProfile,
+          );
+        } else if (value == 'wallet') {
+          ref.read(transporterHubTabProvider.notifier).state = 1;
+          _navigateTo(16);
+        } else if (value == 'support') {
+          _showRoleSupportDialog(
+            context,
+            title: 'Verdi Carrier Support',
+            subtitle:
+                'Need help with loads, weighbridge clearances, e-Waybills, or trip payouts?',
+          );
+        } else if (value == 'demo') {
+          ref.read(appStateProvider.notifier).toggleDemoMode();
+        } else if (value == 'signout') {
+          ref.read(authStateProvider.notifier).signOut();
+        }
+      },
+      itemBuilder: (ctx) => [
+        _buildProfileHeaderItem(
+          initials: initials,
+          userName: userName,
+          roleSubtitle: 'Transporter • $userEmail',
+          isDemo: isDemo,
+          isDark: isDark,
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'kyc',
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Truck KYC & Permits', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'wallet',
+          child: Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Driver Wallet & Settlements', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'support',
+          child: Row(
+            children: [
+              Icon(Icons.support_agent_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Carrier Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'demo',
+          child: Row(
+            children: [
+              Icon(
+                isDemo ? Icons.toggle_on_rounded : Icons.toggle_off_outlined,
+                size: 20,
+                color: isDemo ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Offline Demo: ${isDemo ? "ON" : "OFF"}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        _signOutMenuItem(),
+      ],
+      child: _buildProfileAvatarChip(initials, isDark),
+    );
+  }
+
+  Widget _buildConsumerProfileMenu(BuildContext context, bool isDark) {
+    final authState = ref.watch(authStateProvider);
+    final isDemo = ref.watch(isDemoModeProvider);
+    final deliveryAddress = ref.watch(consumerDeliveryAddressProvider);
+    final user = authState.user;
+    final userName = user?.fullName ?? 'Household Shopper';
+    final userEmail = user?.email ?? 'shopper@verdi.co';
+    final initials = _profileInitials(userName, fallback: 'C');
+
+    return PopupMenuButton<String>(
+      tooltip: 'Account & Delivery Settings',
+      offset: const Offset(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (value == 'address') {
+          _showConsumerAddressDialog(context, userName, userEmail, deliveryAddress);
+        } else if (value == 'settings') {
+          _navigateTo(21);
+        } else if (value == 'demo') {
+          ref.read(appStateProvider.notifier).toggleDemoMode();
+        } else if (value == 'support') {
+          _showRoleSupportDialog(
+            context,
+            title: 'Verdi Shopper Support',
+            subtitle:
+                'Need help with fresh produce orders, delivery times, or doorstep drop-offs?',
+          );
+        } else if (value == 'signout') {
+          ref.read(authStateProvider.notifier).signOut();
+        }
+      },
+      itemBuilder: (ctx) => [
+        _buildProfileHeaderItem(
+          initials: initials,
+          userName: userName,
+          roleSubtitle: deliveryAddress,
+          isDemo: isDemo,
+          isDark: isDark,
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'address',
+          child: Row(
+            children: [
+              Icon(Icons.location_on_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Account & Delivery Address', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'settings',
+          child: Row(
+            children: [
+              Icon(Icons.settings_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Settings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'demo',
+          child: Row(
+            children: [
+              Icon(
+                isDemo ? Icons.science_outlined : Icons.cloud_done_outlined,
+                size: 18,
+                color: isDemo ? const Color(0xFF16A34A) : Colors.blue.shade700,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                isDemo ? 'Offline Demo: Active' : 'Live Network Status',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'support',
+          child: Row(
+            children: [
+              Icon(Icons.help_outline_rounded, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        _signOutMenuItem(),
+      ],
+      child: _buildProfileAvatarChip(initials, isDark),
+    );
+  }
+
+  String _profileInitials(String name, {String fallback = 'U'}) {
+    final chars = name
+        .split(' ')
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+    return chars.isEmpty ? fallback : chars;
+  }
+
+  PopupMenuItem<String> _buildProfileHeaderItem({
+    required String initials,
+    required String userName,
+    required String roleSubtitle,
+    required bool isDemo,
+    required bool isDark,
+  }) {
+    return PopupMenuItem<String>(
+      enabled: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.14),
+                child: Text(
+                  initials,
+                  style: GoogleFonts.inter(
+                    color: const Color(0xFF16A34A),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      userName,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      roleSubtitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDemo
+                  ? const Color(0xFF16A34A).withValues(alpha: 0.10)
+                  : Colors.blue.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isDemo ? Icons.science_outlined : Icons.cloud_done_outlined,
+                  size: 13,
+                  color: isDemo ? const Color(0xFF16A34A) : Colors.blue.shade700,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isDemo ? 'Offline Demo Mode' : 'Live Network Connected',
+                  style: GoogleFonts.inter(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDemo ? const Color(0xFF16A34A) : Colors.blue.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _signOutMenuItem() {
+    return PopupMenuItem<String>(
+      value: 'signout',
+      child: Row(
+        children: [
+          Icon(Icons.logout_rounded, size: 18, color: Colors.red.shade600),
+          const SizedBox(width: 10),
+          Text(
+            'Sign Out',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Colors.red.shade600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileAvatarChip(String initials, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: const Color(0xFF16A34A),
+            child: Text(
+              initials,
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: isDark ? Colors.white70 : const Color(0xFF475569),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRoleSupportDialog(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.support_agent_rounded, color: Color(0xFF16A34A)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(subtitle, style: GoogleFonts.inter(fontSize: 13, height: 1.4)),
+            const SizedBox(height: 14),
+            const Row(
+              children: [
+                Icon(Icons.email_outlined, size: 16, color: Color(0xFF16A34A)),
+                SizedBox(width: 8),
+                Text('support@verdi.co', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                Icon(Icons.phone_outlined, size: 16, color: Color(0xFF16A34A)),
+                SizedBox(width: 8),
+                Text('+263 78 323 7918', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showConsumerAddressDialog(
+    BuildContext context,
+    String userName,
+    String userEmail,
+    String currentAddress,
+  ) {
+    final addressCtrl = TextEditingController(text: currentAddress);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.home_outlined, color: Color(0xFF16A34A)),
+            const SizedBox(width: 8),
+            Text(
+              'Account & Delivery Address',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$userName ($userEmail)',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: addressCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Doorstep Delivery Address',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final next = addressCtrl.text.trim();
+              if (next.isNotEmpty) {
+                ref.read(consumerDeliveryAddressProvider.notifier).state = next;
+              }
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  backgroundColor: Color(0xFF16A34A),
+                  content: Text('Delivery address updated.'),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Save Address'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class Sidebar extends ConsumerWidget {
@@ -879,10 +1698,6 @@ class Sidebar extends ConsumerWidget {
     final user = authState.user;
     final userName = user?.fullName ?? 'Operator';
     final userEmail = user?.email ?? 'operator@verdi.co';
-
-    if (role == UserRole.transporter) {
-      return _buildTransporterSidebar(context, ref, appState, authState);
-    }
 
     final isCreatorAdmin = user?.id == 'admin_creator' || user?.email == 'creator@verdi.ag';
 
@@ -1326,542 +2141,6 @@ class Sidebar extends ConsumerWidget {
                 ),
               )
             : null,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTransporterSidebar(
-    BuildContext context,
-    WidgetRef ref,
-    AppState appState,
-    AuthState authState,
-  ) {
-    final user = authState.user;
-    final userName = user?.fullName ?? 'Carrier Fleet Operator';
-    final effectiveIndex = selectedIndex;
-
-    const bgDark = Color(0xFF060B14);
-    const cardDark = Color(0xFF0D1626);
-    const cardBorder = Color(0xFF1E293B);
-    const amber = Color(0xFFFF9F1C);
-    const cyan = Color(0xFF00F0FF);
-    const textMuted = Color(0xFF94A3B8);
-
-    final transporterItems = [
-      const _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
-      const _SidebarMenuItem(index: 5, label: 'Carrier Console', icon: LucideIcons.truck),
-      const _SidebarMenuItem(index: 4, label: 'Waybills & Dispatches', icon: LucideIcons.fileText),
-      const _SidebarMenuItem(index: 6, label: 'Fuel & Toll Settlements', icon: LucideIcons.creditCard),
-      const _SidebarMenuItem(index: 7, label: 'Fleet Telemetry Alerts', icon: LucideIcons.bell),
-      const _SidebarMenuItem(index: 21, label: 'Settings', icon: LucideIcons.settings),
-    ];
-
-    return Container(
-      width: 265,
-      decoration: const BoxDecoration(
-        color: bgDark,
-        border: Border(right: BorderSide(color: cardBorder, width: 1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Transporter Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: amber.withOpacity(0.18),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: amber.withOpacity(0.4)),
-                      ),
-                      child: const Icon(LucideIcons.truck, color: amber, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            userName,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
-                              ),
-                              const SizedBox(width: 5),
-                              const Text(
-                                'SADC CARRIER FLEET',
-                                style: TextStyle(color: Color(0xFF10B981), fontSize: 9.5, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                // Mode Status Card
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: cardDark,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: ref.watch(isDemoModeProvider) ? amber.withOpacity(0.3) : Colors.blue.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        ref.watch(isDemoModeProvider) ? Icons.science_outlined : Icons.cloud_done_outlined,
-                        size: 16,
-                        color: ref.watch(isDemoModeProvider) ? amber : Colors.blue.shade400,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ref.watch(isDemoModeProvider) ? 'Mode: Offline Demo' : 'Mode: Live Real Network',
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: ref.watch(isDemoModeProvider) ? amber : Colors.blue.shade300,
-                              ),
-                            ),
-                            Text(
-                              ref.watch(isDemoModeProvider) ? 'Telemetry Sandbox' : 'Connected to Fleet GPS',
-                              style: const TextStyle(fontSize: 9, color: textMuted),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: cardBorder),
-          const SizedBox(height: 12),
-
-          // Primary Navigation Menu
-          Expanded(
-            child: ListView(
-              physics: const ClampingScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [
-                for (final item in transporterItems) ...[
-                  _buildTransporterMenuItem(
-                    context,
-                    index: item.index,
-                    label: item.label,
-                    icon: item.icon,
-                    isSelected: effectiveIndex == item.index,
-                    badge: item.index == 7 ? notificationBadge : item.badge,
-                  ),
-                ],
-                const SizedBox(height: 14),
-
-                // Special Glassmorphism "More Options" Button
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      onTap: () => _showTransporterMoreOptionsModal(context),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              const Color(0xFF0D1626).withOpacity(0.9),
-                              const Color(0xFF1E293B).withOpacity(0.7),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: cyan.withOpacity(0.35),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: cyan.withOpacity(0.12),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: cyan.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(LucideIcons.layoutGrid, color: cyan, size: 16),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: const [
-                                  Text(
-                                    'More Options',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Cargo, Trace & Settings',
-                                    style: TextStyle(
-                                      color: textMuted,
-                                      fontSize: 9.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.arrow_forward_ios, size: 12, color: cyan),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1, color: cardBorder),
-
-          // Transporter Footer
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                // In-Transit Status Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: cardDark,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cardBorder),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(LucideIcons.satellite, size: 14, color: cyan),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Carrier GPS Telemetry Active',
-                          style: TextStyle(color: textMuted, fontSize: 10, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Sign Out
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      ref.read(authStateProvider.notifier).signOut();
-                    },
-                    icon: const Icon(Icons.logout, size: 15),
-                    label: const Text('Sign Out', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFEF4444),
-                      side: BorderSide(color: const Color(0xFFEF4444).withOpacity(0.4)),
-                      backgroundColor: const Color(0xFFEF4444).withOpacity(0.08),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTransporterMenuItem(
-    BuildContext context, {
-    required int index,
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    String? badge,
-  }) {
-    const amber = Color(0xFFFF9F1C);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: isSelected ? amber.withOpacity(0.16) : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        border: isSelected ? Border.all(color: amber.withOpacity(0.4)) : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-          onTap: () => onSelect(index),
-          leading: Icon(
-            icon,
-            color: isSelected ? amber : const Color(0xFF94A3B8),
-            size: 18,
-          ),
-          title: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-              color: isSelected ? amber : Colors.white,
-            ),
-          ),
-          trailing: badge != null
-              ? Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: amber,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    badge,
-                    style: const TextStyle(
-                      color: Color(0xFF060B14),
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                )
-              : null,
-        ),
-      ),
-    );
-  }
-
-  void _showTransporterMoreOptionsModal(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 520),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF060B14).withOpacity(0.94),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.3), width: 1.5),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.6), blurRadius: 30, spreadRadius: 5),
-                BoxShadow(color: const Color(0xFF00F0FF).withOpacity(0.15), blurRadius: 20),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00F0FF).withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(LucideIcons.layoutGrid, color: Color(0xFF00F0FF), size: 20),
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Transporter Command Desk', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
-                            const Text('Extended carrier modules & utility tools', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
-                          ],
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: Color(0xFF94A3B8)),
-                      onPressed: () => Navigator.pop(dialogCtx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Divider(color: Color(0xFF1E293B), height: 1),
-                const SizedBox(height: 16),
-
-                _buildTransporterModalOption(
-                  icon: LucideIcons.store,
-                  iconColor: const Color(0xFFFF9F1C),
-                  title: 'Freight & Commodity Marketplace',
-                  subtitle: 'Source backhaul cargo loads, farmgate harvest lots & grain tenders',
-                  badge: 'CARGO SOURCE',
-                  badgeColor: const Color(0xFFFF9F1C),
-                  onTap: () {
-                    Navigator.pop(dialogCtx);
-                    onSelect(1); // Marketplace
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                _buildTransporterModalOption(
-                  icon: LucideIcons.link,
-                  iconColor: const Color(0xFF00F0FF),
-                  title: 'Cargo Traceability & Chain of Custody',
-                  subtitle: 'Audit temperature logs, digital seals, e-POD & bill of lading proofs',
-                  badge: 'COLD-CHAIN',
-                  badgeColor: const Color(0xFF00F0FF),
-                  onTap: () {
-                    Navigator.pop(dialogCtx);
-                    onSelect(15); // Traceability
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                _buildTransporterModalOption(
-                  icon: LucideIcons.messageCircle,
-                  iconColor: const Color(0xFF10B981),
-                  title: 'Carrier Support & Dispatch Comms',
-                  subtitle: 'Direct real-time driver coordination, farmer comms & dispatch channels',
-                  badge: '3 LIVE',
-                  badgeColor: const Color(0xFF10B981),
-                  onTap: () {
-                    Navigator.pop(dialogCtx);
-                    onSelect(2); // Chats
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                _buildTransporterModalOption(
-                  icon: LucideIcons.settings,
-                  iconColor: const Color(0xFF8B5CF6),
-                  title: 'Carrier Profile, Truck KYC & Fleet Settings',
-                  subtitle: 'Manage SADC cross-border permits, driver licenses & GPS telematics tokens',
-                  badge: 'FLEET KYC',
-                  badgeColor: const Color(0xFF8B5CF6),
-                  onTap: () {
-                    Navigator.pop(dialogCtx);
-                    onSelect(21); // Settings
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTransporterModalOption({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required String badge,
-    required Color badgeColor,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0D1626),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF1E293B)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.white),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: badgeColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: badgeColor.withOpacity(0.4)),
-                          ),
-                          child: Text(badge, style: TextStyle(color: badgeColor, fontSize: 9, fontWeight: FontWeight.w900)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
-            ],
-          ),
         ),
       ),
     );

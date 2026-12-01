@@ -203,11 +203,87 @@ class ChatNotifier extends StateNotifier<ChatState> {
     ),
   ];
 
+  static final List<ChatThread> _consumerDemoThreads = [
+    ChatThread(
+      id: 'th_con_farm',
+      title: 'Mazowe Valley Farm Stall (Seller)',
+      subtitle: 'Weekly Food Basket & Organic Harvest Q&A',
+      category: 'Marketplace',
+      participantA: 'Customer',
+      participantB: 'Mazowe Valley Direct',
+      messages: [
+        ChatMessage(
+          id: 'msg_con_001',
+          threadId: 'th_con_farm',
+          senderId: 'USR-FRM-101',
+          senderName: 'Mazowe Valley Direct',
+          senderRole: 'Farm Seller',
+          text:
+              'Good morning! Your tomatoes and free-range eggs were harvested fresh at 06:00 AM today. Would you like extra leafy greens added before packing?',
+          timestamp: '09:40 AM',
+          exactTime: '2026-08-19T09:40:00Z',
+          isUser: false,
+        ),
+      ],
+    ),
+    ChatThread(
+      id: 'th_con_driver',
+      title: 'Blessing Chisora (Delivery Driver)',
+      subtitle: 'Order #ORD-CON-2001 · Doorstep ETA 18 mins',
+      category: 'Logistics',
+      participantA: 'Customer',
+      participantB: 'Blessing Chisora',
+      messages: [
+        ChatMessage(
+          id: 'msg_con_002',
+          threadId: 'th_con_driver',
+          senderId: 'USR-DRV-204',
+          senderName: 'Blessing Chisora',
+          senderRole: 'Delivery Driver',
+          text:
+              'Hi! I have collected your Weekly Farmgate Food Basket in Mazowe and am 18 minutes away from your doorstep delivery address.',
+          timestamp: '11:25 AM',
+          exactTime: '2026-08-19T11:25:00Z',
+          isUser: false,
+        ),
+      ],
+    ),
+    ChatThread(
+      id: 'th_con_eggs',
+      title: 'Goromonzi Poultry Hub (Seller)',
+      subtitle: '30-Pack Free-Range Eggs · Harvest Schedule',
+      category: 'Marketplace',
+      participantA: 'Customer',
+      participantB: 'Goromonzi Poultry',
+      messages: [
+        ChatMessage(
+          id: 'msg_con_003',
+          threadId: 'th_con_eggs',
+          senderId: 'USR-FRM-108',
+          senderName: 'Goromonzi Poultry Hub',
+          senderRole: 'Farm Seller',
+          text:
+              'Thanks for shopping fresh! Morning egg collections are packed daily and delivered cool straight to your kitchen.',
+          timestamp: 'Yesterday',
+          exactTime: '2026-08-18T15:10:00Z',
+          isUser: false,
+        ),
+      ],
+    ),
+  ];
+
   static final List<ChatThread> _liveThreads = [];
 
-  ChatNotifier({required this.isDemo, required this.ref})
-      : super(ChatState(
-          threads: isDemo ? [..._demoThreads] : [..._liveThreads],
+  ChatNotifier({
+    required this.isDemo,
+    required this.ref,
+    UserRole role = UserRole.farmer,
+  }) : super(ChatState(
+          threads: isDemo
+              ? (role == UserRole.consumer
+                  ? [..._consumerDemoThreads]
+                  : [..._demoThreads])
+              : [..._liveThreads],
           selectedIndex: 0,
         )) {
     _initRealtimeChatListener();
@@ -435,7 +511,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   final isDemo = ref.watch(isDemoModeProvider);
-  return ChatNotifier(isDemo: isDemo, ref: ref);
+  final role = ref.watch(appStateProvider.select((s) => s.role));
+  return ChatNotifier(isDemo: isDemo, ref: ref, role: role);
 });
 
 class VerdiAiChatNotifier extends StateNotifier<ChatThread> {

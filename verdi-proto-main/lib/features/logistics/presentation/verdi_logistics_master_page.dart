@@ -5,6 +5,7 @@ import '../../../state/app_state.dart';
 import '../../../state/platform_data_state.dart';
 import '../data/agri_logistics_models.dart';
 import '../state/agri_logistics_state.dart';
+import 'transporter_console_views.dart';
 import 'transporter_onboarding_page.dart';
 import 'transporter_splash_screen.dart';
 
@@ -46,6 +47,11 @@ class _VerdiLogisticsMasterPageState extends ConsumerState<VerdiLogisticsMasterP
 
   @override
   Widget build(BuildContext context) {
+    final currentRole = ref.watch(appStateProvider).role;
+    if (currentRole == UserRole.transporter) {
+      return const TransporterConsoleTabsView();
+    }
+
     if (!_hasSeenSplash) {
       return TransporterSplashScreen(
         onContinue: () => setState(() => _hasSeenSplash = true),

@@ -1680,7 +1680,35 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                   Text('${product.location} • ${product.quantity}', style: const TextStyle(color: muted)),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () => _showVerifiedFarmOriginDialog(context, product),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: green.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.verified_user_outlined, size: 16, color: green),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Verified Farm Origin • View Harvest Provenance',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF15803D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -1968,7 +1996,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                            crossAxisCount: crossAxisCount,
                                            crossAxisSpacing: isMobile ? 10 : 16,
                                            mainAxisSpacing: isMobile ? 12 : 16,
-                                           mainAxisExtent: isMobile ? 250 : 272,
+                                           mainAxisExtent: isMobile ? 270 : 294,
                                          ),
                                          delegate: SliverChildBuilderDelegate(
                                            (context, index) {
@@ -2922,6 +2950,40 @@ class _MarketplaceProductCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () => _showVerifiedFarmOriginDialog(context, p),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _MarketplacePageState.green.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.verified_user_outlined,
+                              size: 11,
+                              color: _MarketplacePageState.green,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Verified Farm Origin',
+                              style: GoogleFonts.inter(
+                                fontSize: isMobile ? 9.5 : 10,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF15803D),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
 
                     const Spacer(),
 
@@ -2958,6 +3020,112 @@ class _MarketplaceProductCard extends StatelessWidget {
       ),
     );
   }
+}
+
+void _showVerifiedFarmOriginDialog(
+  BuildContext context,
+  MarketplaceProduct product,
+) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Verified Farm Origin',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.eco_rounded, color: Color(0xFF16A34A)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${product.name} sourced directly from ${product.seller}.',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _originDetailRow(Icons.place_outlined, 'Farm Location', product.location),
+            _originDetailRow(Icons.schedule_outlined, 'Harvest Window', 'Harvested within last 24 hours'),
+            _originDetailRow(Icons.health_and_safety_outlined, 'Safety Inspection', 'Residue & quality grading passed'),
+            _originDetailRow(Icons.local_shipping_outlined, 'Cold-Chain Handling', 'Temp-monitored farmgate pickup'),
+          ],
+        ),
+      ),
+      actions: [
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF16A34A),
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _originDetailRow(IconData icon, String label, String value) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        Icon(icon, size: 16, color: const Color(0xFF16A34A)),
+        const SizedBox(width: 8),
+        Text(
+          '$label: ',
+          style: GoogleFonts.inter(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF0F172A),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              color: const Color(0xFF475569),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _MarketplaceListTileCard extends StatelessWidget {
