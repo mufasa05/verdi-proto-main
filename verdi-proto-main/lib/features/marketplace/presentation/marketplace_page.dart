@@ -1885,11 +1885,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                          ScaffoldMessenger.of(context).showSnackBar(
                                            SnackBar(
                                              content: Text('${p.name} added to cart!'),
-                                             action: SnackBarAction(
-                                               label: 'Checkout',
-                                               textColor: Colors.amber,
-                                               onPressed: _openCart,
-                                             ),
                                            ),
                                          );
                                        },
@@ -1964,11 +1959,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                                  ScaffoldMessenger.of(context).showSnackBar(
                                                    SnackBar(
                                                      content: Text('${p.name} added to cart!'),
-                                                     action: SnackBarAction(
-                                                       label: 'Checkout',
-                                                       textColor: Colors.amber,
-                                                       onPressed: _openCart,
-                                                     ),
                                                    ),
                                                  );
                                                },
@@ -2056,11 +2046,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                                  ScaffoldMessenger.of(context).showSnackBar(
                                                    SnackBar(
                                                      content: Text('${p.name} added to cart!'),
-                                                     action: SnackBarAction(
-                                                       label: 'Checkout',
-                                                       textColor: Colors.amber,
-                                                       onPressed: _openCart,
-                                                     ),
                                                      duration: const Duration(seconds: 3),
                                                    ),
                                                  );
@@ -2080,11 +2065,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                                    ScaffoldMessenger.of(context).showSnackBar(
                                                      SnackBar(
                                                        content: Text('${p.name} added to cart!'),
-                                                       action: SnackBarAction(
-                                                         label: 'Checkout',
-                                                         textColor: Colors.amber,
-                                                         onPressed: _openCart,
-                                                       ),
                                                        duration: const Duration(seconds: 3),
                                                      ),
                                                    );

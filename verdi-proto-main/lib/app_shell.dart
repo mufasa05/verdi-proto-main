@@ -30,6 +30,7 @@ import 'features/payments/presentation/payments_page.dart';
 import 'features/satellite/presentation/satellites_page.dart';
 import 'features/settings/presentation/settings_page.dart';
 import 'features/export/presentation/export_page.dart';
+import 'features/trade/presentation/buyer_console_views.dart';
 import 'features/trade/presentation/trade_page.dart';
 import 'features/traceability/presentation/traceability_page.dart';
 import 'features/weather/data/open_meteo_weather_repository.dart';
@@ -101,6 +102,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 900;
     final isGovernment = state.role == UserRole.government;
+    final isBuyerRole = state.role == UserRole.buyer;
     final homeIndex = isGovernment ? 18 : 0;
 
     final pages = [
@@ -108,7 +110,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       const MarketplacePage(), // index 1: Marketplace
       const ChatsPage(), // index 2: My Chats (Direct Stakeholder Messaging)
       const AnalyticsPage(), // index 3: Analytics
-      const OrdersPage(), // index 4: Orders
+      isBuyerRole ? const BuyerOrdersEscrowHub() : const OrdersPage(), // index 4: Orders (& Escrow for Buyer)
       const VerdiLogisticsMasterPage(), // index 5: Verdi Logistics Carrier OS
       const PaymentsPage(), // index 6: Payments
       const NotificationCenterPage(), // index 7: Notifications
@@ -123,7 +125,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       const FinancePage(), // index 16: Finance
       const WeatherPage(), // index 17: Weather
       const GovernmentPage(), // index 18: Government
-      const TradePage(), // index 19: Trade
+      isBuyerRole ? const BuyerTradeSourcingHub() : const TradePage(), // index 19: Trade (& Sourcing for Buyer)
       const SatellitesPage(), // index 20: Satellite
       const SettingsPage(), // index 21: Settings
       const ExportPage(), // index 22: Export & Trade Layer
@@ -185,7 +187,8 @@ class _AppShellState extends ConsumerState<AppShell> {
           final isFarmer = state.role == UserRole.farmer;
           final isTransporter = state.role == UserRole.transporter;
           final isConsumer = state.role == UserRole.consumer;
-          final hasCleanShell = isFarmer || isTransporter || isConsumer;
+          final isBuyer = state.role == UserRole.buyer;
+          final hasCleanShell = isFarmer || isTransporter || isConsumer || isBuyer;
 
           if (isDesktop) {
             if (hasCleanShell) {
@@ -204,6 +207,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                           _buildFarmerTopBar(context, safeNavIndex, alertCount, isDark)
                         else if (isTransporter)
                           _buildTransporterTopBar(context, safeNavIndex, alertCount, isDark)
+                        else if (isBuyer)
+                          _buildBuyerTopBar(context, safeNavIndex, alertCount, isDark)
                         else
                           _buildConsumerTopBar(context, safeNavIndex, alertCount, isDark),
                         Expanded(
@@ -317,6 +322,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _buildConsumerProfileMenu(context, isDark),
+                      )
+                    else if (isBuyer)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildBuyerProfileMenu(context, isDark),
                       )
                     else ...[
                       if (state.navIndex != homeIndex && !(isGovernment && state.navIndex == 0))
@@ -481,7 +491,48 @@ class _AppShellState extends ConsumerState<AppShell> {
                                       ),
                                     ],
                                   )
-                                : NavigationBar(
+                                : (isBuyer
+                                    ? NavigationBar(
+                                        selectedIndex: (safeNavIndex == 19 || safeNavIndex == 1)
+                                            ? 1
+                                            : ((safeNavIndex == 4 || safeNavIndex == 6 || safeNavIndex == 15)
+                                                ? 2
+                                                : (safeNavIndex == 2 ? 3 : 0)),
+                                        onDestinationSelected: (destIdx) {
+                                          if (destIdx == 0) {
+                                            _navigateTo(0);
+                                          } else if (destIdx == 1) {
+                                            _navigateTo(19);
+                                          } else if (destIdx == 2) {
+                                            _navigateTo(4);
+                                          } else {
+                                            _navigateTo(2);
+                                          }
+                                        },
+                                        destinations: const [
+                                          NavigationDestination(
+                                            icon: Icon(Icons.home_outlined),
+                                            selectedIcon: Icon(Icons.home_rounded),
+                                            label: 'Home',
+                                          ),
+                                          NavigationDestination(
+                                            icon: Icon(Icons.business_center_outlined),
+                                            selectedIcon: Icon(Icons.business_center_rounded),
+                                            label: 'Sourcing',
+                                          ),
+                                          NavigationDestination(
+                                            icon: Icon(Icons.receipt_long_outlined),
+                                            selectedIcon: Icon(Icons.receipt_long_rounded),
+                                            label: 'Orders',
+                                          ),
+                                          NavigationDestination(
+                                            icon: Icon(Icons.chat_bubble_outline),
+                                            selectedIcon: Icon(Icons.chat_bubble_rounded),
+                                            label: 'Chats',
+                                          ),
+                                        ],
+                                      )
+                                    : NavigationBar(
                         selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
@@ -523,7 +574,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             label: 'Modules',
                           ),
                         ],
-                      )))),
+                      ))))),
               ),
             ),
           );
@@ -1674,6 +1725,215 @@ class _AppShellState extends ConsumerState<AppShell> {
       ),
     );
   }
+
+  Widget _buildBuyerTopBar(
+    BuildContext context,
+    int safeNavIndex,
+    int alertCount,
+    bool isDark,
+  ) {
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final isHome = safeNavIndex == 0;
+    final isTradeSourcing = safeNavIndex == 19 || safeNavIndex == 1;
+    final isOrdersEscrow = safeNavIndex == 4 || safeNavIndex == 6 || safeNavIndex == 15;
+    final isChats = safeNavIndex == 2;
+
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          _buildConsoleBrandBadge(
+            badgeLabel: 'Commercial Buyer',
+            textColor: textColor,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 24),
+          _farmerNavTab(
+            label: 'Home',
+            icon: Icons.home_rounded,
+            isSelected: isHome,
+            isDark: isDark,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Trade & Sourcing',
+            icon: Icons.business_center_rounded,
+            isSelected: isTradeSourcing,
+            isDark: isDark,
+            onTap: () {
+              ref.read(buyerTradeSourcingTabProvider.notifier).state = 0;
+              _navigateTo(19);
+            },
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Orders & Escrow',
+            icon: Icons.receipt_long_rounded,
+            isSelected: isOrdersEscrow,
+            isDark: isDark,
+            onTap: () {
+              ref.read(buyerOrdersEscrowTabProvider.notifier).state = 0;
+              _navigateTo(4);
+            },
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'My Chats',
+            icon: Icons.chat_bubble_rounded,
+            isSelected: isChats,
+            isDark: isDark,
+            onTap: () => _navigateTo(2),
+          ),
+          if (!isHome && !isTradeSourcing && !isOrdersEscrow && !isChats) ...[
+            const SizedBox(width: 12),
+            TextButton.icon(
+              onPressed: _goBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+              ),
+            ),
+          ],
+          const Spacer(),
+          _buildAlertsBell(alertCount, isDark),
+          const SizedBox(width: 10),
+          _buildBuyerProfileMenu(context, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBuyerProfileMenu(BuildContext context, bool isDark) {
+    final authState = ref.watch(authStateProvider);
+    final isDemo = ref.watch(isDemoModeProvider);
+    final user = authState.user;
+    final userName = user?.fullName ?? 'Commercial Buyer';
+    final userEmail = user?.email ?? 'buyer@verdi.co';
+    final initials = _profileInitials(userName, fallback: 'B');
+
+    return PopupMenuButton<String>(
+      tooltip: 'Organization & Procurement Menu',
+      offset: const Offset(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (value == 'settings') {
+          _navigateTo(21);
+        } else if (value == 'escrow') {
+          ref.read(buyerOrdersEscrowTabProvider.notifier).state = 1;
+          _navigateTo(4);
+        } else if (value == 'alerts') {
+          _navigateTo(7);
+        } else if (value == 'pro') {
+          showVerdiProDialog(context);
+        } else if (value == 'demo') {
+          ref.read(appStateProvider.notifier).toggleDemoMode();
+        } else if (value == 'support') {
+          _showRoleSupportDialog(
+            context,
+            title: 'Commercial Procurement Support',
+            subtitle:
+                'Need assistance with bulk crop contracts, EUDR compliance, or commercial escrow custody?',
+          );
+        } else if (value == 'signout') {
+          ref.read(authStateProvider.notifier).signOut();
+        }
+      },
+      itemBuilder: (ctx) => [
+        _buildProfileHeaderItem(
+          initials: initials,
+          userName: userName,
+          roleSubtitle: 'Commercial Buyer (B2B) • $userEmail',
+          isDemo: isDemo,
+          isDark: isDark,
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'settings',
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Organization & EUDR Compliance Settings',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'escrow',
+          child: Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Escrow & Billing', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'alerts',
+          child: Row(
+            children: [
+              Icon(Icons.notifications_active_outlined, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Trade Alerts', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'pro',
+          child: Row(
+            children: [
+              Icon(Icons.stars_rounded, size: 18, color: Color(0xFFF59E0B)),
+              SizedBox(width: 10),
+              Text('Verdi Pro', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'demo',
+          child: Row(
+            children: [
+              Icon(
+                isDemo ? Icons.toggle_on_rounded : Icons.toggle_off_outlined,
+                size: 20,
+                color: isDemo ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Offline Demo Mode: ${isDemo ? "ON" : "OFF"}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'support',
+          child: Row(
+            children: [
+              Icon(Icons.help_outline_rounded, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        _signOutMenuItem(),
+      ],
+      child: _buildProfileAvatarChip(initials, isDark),
+    );
+  }
 }
 
 class Sidebar extends ConsumerWidget {
@@ -1957,69 +2217,7 @@ class Sidebar extends ConsumerWidget {
             child: Column(
               children: [
                 GestureDetector(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Upgrade to Verdi Pro'),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Scale your agricultural operations with enterprise features:',
-                              style: TextStyle(fontSize: 14),
-                            ),
-                            SizedBox(height: 16),
-                            _ProFeature(
-                              icon: Icons.satellite_alt,
-                              text: 'Daily High-Res Satellite Imagery',
-                            ),
-                            _ProFeature(
-                              icon: Icons.smart_toy,
-                              text: 'Autonomous Drone Flight Automation',
-                            ),
-                            _ProFeature(
-                              icon: Icons.hub,
-                              text: 'Full Outgrower Network ERP',
-                            ),
-                            _ProFeature(
-                              icon: Icons.qr_code_2,
-                              text: 'End-to-End Cryptographic QR Passports',
-                            ),
-                            _ProFeature(
-                              icon: Icons.support_agent,
-                              text: '24/7 Dedicated Agronomist Support',
-                            ),
-                          ],
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Maybe Later'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Contacting enterprise sales...'),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text('Upgrade to Pro'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                  onTap: () => showVerdiProDialog(context),
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -2204,6 +2402,70 @@ class _SidebarMenuItem {
     required this.icon,
     this.badge,
   });
+}
+
+void showVerdiProDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Upgrade to Verdi Pro'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          Text(
+            'Scale your agricultural operations with enterprise features:',
+            style: TextStyle(fontSize: 14),
+          ),
+          SizedBox(height: 16),
+          _ProFeature(
+            icon: Icons.satellite_alt,
+            text: 'Daily High-Res Satellite Imagery',
+          ),
+          _ProFeature(
+            icon: Icons.smart_toy,
+            text: 'Autonomous Drone Flight Automation',
+          ),
+          _ProFeature(
+            icon: Icons.hub,
+            text: 'Full Outgrower Network ERP',
+          ),
+          _ProFeature(
+            icon: Icons.qr_code_2,
+            text: 'End-to-End Cryptographic QR Passports',
+          ),
+          _ProFeature(
+            icon: Icons.support_agent,
+            text: '24/7 Dedicated Agronomist Support',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Maybe Later'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Contacting enterprise sales...'),
+              ),
+            );
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF16A34A),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          child: const Text('Upgrade to Pro'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ProFeature extends StatelessWidget {

@@ -74,6 +74,19 @@ class _InsightCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return InkWell(
       onTap: () {
+        final role = ref.read(appStateProvider).role;
+        if (role == UserRole.buyer) {
+          if (data.targetScreen.pageIndex == 15) {
+            ref.read(buyerOrdersEscrowTabProvider.notifier).state = 2;
+            ref.read(appStateProvider.notifier).setNavIndex(4);
+            return;
+          }
+          if (data.targetScreen.pageIndex == 1) {
+            ref.read(buyerTradeSourcingTabProvider.notifier).state = 0;
+            ref.read(appStateProvider.notifier).setNavIndex(19);
+            return;
+          }
+        }
         ref.read(appStateProvider.notifier).setNavIndex(data.targetScreen.pageIndex);
       },
       borderRadius: BorderRadius.circular(16),

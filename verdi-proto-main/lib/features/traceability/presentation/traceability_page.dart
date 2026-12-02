@@ -138,6 +138,14 @@ class _TraceabilityPageState extends ConsumerState<TraceabilityPage> {
         score = 0.88;
         status = 'In-Transit';
       }
+      final qLower = o.quantity.toLowerCase();
+      final String parsedUnit = (qLower.contains('mt') || qLower.contains('ton'))
+          ? 'MT'
+          : (qLower.contains('unit')
+              ? 'units'
+              : (qLower.contains('crate')
+                  ? 'crates'
+                  : (qLower.contains('bundle') ? 'bundle' : 'kg')));
       return _TraceBatch(
         id: o.id,
         batchCode: code,
@@ -146,7 +154,7 @@ class _TraceabilityPageState extends ConsumerState<TraceabilityPage> {
         fieldName: isTransporter ? 'Harare-Bulawayo A5 Highway' : 'Harvest Field 1',
         harvestDate: '2026-08-14',
         quantity: int.tryParse(o.quantity.replaceAll(RegExp(r'[^0-9]'), '')) ?? 100,
-        unit: o.quantity.toLowerCase().contains('unit') ? 'units' : 'kg',
+        unit: parsedUnit,
         status: status,
         readinessScore: score,
         originVerified: true,

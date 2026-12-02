@@ -122,12 +122,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const SizedBox(height: 8),
                   ],
 
+                  if (role == UserRole.buyer) ...[
+                    _buildBuyerTradeSourcingCta(ref),
+                    const SizedBox(height: 8),
+                  ],
+
                   // ───────────────────────────────────────────────────────────
                   // OTHER ROLES (Quick Actions & Platform Summary Drawers)
                   // ───────────────────────────────────────────────────────────
                   if (role != UserRole.farmer &&
                       role != UserRole.transporter &&
-                      role != UserRole.consumer) ...[
+                      role != UserRole.consumer &&
+                      role != UserRole.buyer) ...[
                     // SECTION 2: QUICK ACTIONS (2x2 Grid - Role Specific)
                     _buildSectionTitle(
                       'QUICK ACTIONS',
@@ -701,6 +707,92 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  Widget _buildBuyerTradeSourcingCta(WidgetRef ref) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF16A34A), Color(0xFF0F766E)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            ref.read(buyerTradeSourcingTabProvider.notifier).state = 0;
+            ref.read(appStateProvider.notifier).setNavIndex(19);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.business_center_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Open Trade & Sourcing Hub',
+                        style: GoogleFonts.inter(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Source EUDR-verified bulk lots, negotiate contracts & manage trade intelligence',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Color(0xFF16A34A),
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMarketPulseContent(WidgetRef ref) {
     return Column(
       children: [
@@ -1189,26 +1281,35 @@ class _PriorityQueueSection extends ConsumerWidget {
           _PriorityCard(
             badgeLabel: 'COMMODITY DESK',
             badgeColor: const Color(0xFF16A34A),
-            title: 'Live Commodity Sourcing Active',
+            title: 'Source Bulk Lots',
             subtitle: 'Explore bulk grain, oilseed, and pulse listings ready for intake',
-            buttonLabel: 'Source Lots',
-            onTap: () => notifier.setNavIndex(1),
+            buttonLabel: 'Source Bulk Lots',
+            onTap: () {
+              ref.read(buyerTradeSourcingTabProvider.notifier).state = 0;
+              notifier.setNavIndex(19);
+            },
           ),
           _PriorityCard(
             badgeLabel: 'FORWARD DESK',
             badgeColor: const Color(0xFF2563EB),
-            title: '0 Active Forward Contracts',
-            subtitle: 'Issue procurement purchase orders or establish forward contracts',
-            buttonLabel: 'Trade Desk',
-            onTap: () => notifier.setNavIndex(19),
+            title: 'Forward Procurement Desk',
+            subtitle: 'Issue procurement purchase orders or review forward contracts',
+            buttonLabel: 'Open Trade Desk',
+            onTap: () {
+              ref.read(buyerTradeSourcingTabProvider.notifier).state = 1;
+              notifier.setNavIndex(19);
+            },
           ),
           _PriorityCard(
             badgeLabel: 'ESCROW VAULT',
             badgeColor: const Color(0xFF7C3AED),
             title: 'US\$ 0.00 in Live Escrow',
             subtitle: '3-stage smart contract custody ready for commercial disbursements',
-            buttonLabel: 'Escrow Vault',
-            onTap: () => notifier.setNavIndex(6),
+            buttonLabel: 'Orders & Escrow',
+            onTap: () {
+              ref.read(buyerOrdersEscrowTabProvider.notifier).state = 1;
+              notifier.setNavIndex(4);
+            },
           ),
         ];
       }
@@ -1218,24 +1319,33 @@ class _PriorityQueueSection extends ConsumerWidget {
           badgeColor: const Color(0xFF16A34A),
           title: '3,200 MT White Maize Ready',
           subtitle: 'Masvingo grain silos reporting fresh Grade A intake',
-          buttonLabel: 'Source Lots',
-          onTap: () => notifier.setNavIndex(1),
+          buttonLabel: 'Source Bulk Lots',
+          onTap: () {
+            ref.read(buyerTradeSourcingTabProvider.notifier).state = 0;
+            notifier.setNavIndex(19);
+          },
         ),
         _PriorityCard(
           badgeLabel: 'FORWARD CONTRACT',
           badgeColor: const Color(0xFF2563EB),
-          title: 'Forward Contract FC-994 Active',
+          title: 'Review Forward Contract FC-994',
           subtitle: '150 MT Soybeans locked at \$420/MT floor price',
-          buttonLabel: 'Trade Desk',
-          onTap: () => notifier.setNavIndex(19),
+          buttonLabel: 'Review Contract',
+          onTap: () {
+            ref.read(buyerTradeSourcingTabProvider.notifier).state = 1;
+            notifier.setNavIndex(19);
+          },
         ),
         _PriorityCard(
           badgeLabel: 'COMMERCIAL ESCROW',
           badgeColor: const Color(0xFF7C3AED),
-          title: 'US\$ 14,200 Escrow Secured',
+          title: 'Release US\$ 14,200 Escrow',
           subtitle: 'Awaiting digital e-POD consignee confirmation',
-          buttonLabel: 'Review Escrow',
-          onTap: () => notifier.setNavIndex(6),
+          buttonLabel: 'Release Escrow',
+          onTap: () {
+            ref.read(buyerOrdersEscrowTabProvider.notifier).state = 1;
+            notifier.setNavIndex(4);
+          },
         ),
       ];
     }

@@ -189,6 +189,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     final currentRole = ref.watch(appStateProvider).role;
     final isTransporter = currentRole == UserRole.transporter;
     final isEndUserCustomer = currentRole == UserRole.consumer;
+    final isBuyer = currentRole == UserRole.buyer;
     final allOrdersRaw = ref.watch(ordersListProvider);
     final activeFilters = isTransporter
         ? _transporterFilters
@@ -292,7 +293,13 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                 _StatData('Pending approval', orders.where((order) => order.status == 'Pending').length.toString(), Icons.pending_actions_outlined, 'Action required', Colors.amber),
                 _StatData('In transit', orders.where((order) => order.status == 'In Transit').length.toString(), Icons.delivery_dining_outlined, 'Active corridors', Colors.blue),
                 _StatData('Delivered today', orders.where((order) => order.status == 'Delivered').length.toString(), Icons.check_circle_outline, '100% on time', Colors.teal),
-                _StatData('Revenue', 'US\$ ${_revenueValue(orders)}', Icons.payments_outlined, 'Gross volume', Colors.indigo),
+                _StatData(
+                  isBuyer ? 'Total Procurement Spend' : 'Revenue',
+                  'US\$ ${_revenueValue(orders)}',
+                  Icons.payments_outlined,
+                  isBuyer ? 'B2B procurement volume' : 'Gross volume',
+                  Colors.indigo,
+                ),
                 _StatData('At-risk orders', orders.where((order) => _riskLevel(order) == 'High').length.toString(), Icons.warning_amber_rounded, 'Requires review', Colors.red),
                 _StatData('Unpaid value', 'US\$ ${_unpaidValue(orders)}', Icons.account_balance_wallet_outlined, 'Pending escrow', Colors.deepOrange),
                 _StatData('Fulfillment SLA', '${_slaScore(orders)}%', Icons.speed_outlined, 'High SLA score', Colors.green),
@@ -300,7 +307,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
     return Scaffold(
       backgroundColor: bgLight,
-      floatingActionButton: isEndUserCustomer
+      floatingActionButton: (isEndUserCustomer || isBuyer)
           ? null
           : FloatingActionButton.extended(
               onPressed: isTransporter
@@ -334,7 +341,9 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                     isCompact: !isDesktop,
                     isTransporter: isTransporter,
                     isConsumer: isEndUserCustomer,
+                    isBuyer: isBuyer,
                     onShopProduce: () => ref.read(appStateProvider.notifier).setNavIndex(1),
+                    onNewOrder: () => _showNewOrderDialog(context, ref),
                     selectedFilter: _selectedFilter,
                     filters: activeFilters,
                     controller: _searchController,
@@ -1180,7 +1189,9 @@ class _UpgradedHeaderBanner extends StatelessWidget {
   final bool isCompact;
   final bool isTransporter;
   final bool isConsumer;
+  final bool isBuyer;
   final VoidCallback? onShopProduce;
+  final VoidCallback? onNewOrder;
   final String selectedFilter;
   final List<String> filters;
   final TextEditingController controller;
@@ -1194,7 +1205,9 @@ class _UpgradedHeaderBanner extends StatelessWidget {
     required this.isCompact,
     this.isTransporter = false,
     this.isConsumer = false,
+    this.isBuyer = false,
     this.onShopProduce,
+    this.onNewOrder,
     required this.selectedFilter,
     required this.filters,
     required this.controller,
@@ -1329,6 +1342,24 @@ class _UpgradedHeaderBanner extends StatelessWidget {
                     ),
                   )
                 else ...[
+                  if (isBuyer && onNewOrder != null) ...[
+                    ElevatedButton.icon(
+                      onPressed: onNewOrder,
+                      icon: const Icon(Icons.add_circle_outline, size: 16),
+                      label: Text(
+                        '+ New Order',
+                        style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _OrdersPageState.green,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12),
                   const SizedBox(width: 8),
                   _bannerActionButton('Sync Network', Icons.sync_outlined, onSync, Colors.white12),
@@ -1357,13 +1388,29 @@ class _UpgradedHeaderBanner extends StatelessWidget {
                 ),
               )
             else
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(child: _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _bannerActionButton('Sync', Icons.sync_outlined, onSync, Colors.white12)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _bannerActionButton('Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true)),
+                  if (isBuyer && onNewOrder != null)
+                    ElevatedButton.icon(
+                      onPressed: onNewOrder,
+                      icon: const Icon(Icons.add_circle_outline, size: 16),
+                      label: Text(
+                        '+ New Order',
+                        style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _OrdersPageState.green,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      ),
+                    ),
+                  _bannerActionButton('Export CSV', Icons.ios_share_outlined, onExport, Colors.white12),
+                  _bannerActionButton('Sync', Icons.sync_outlined, onSync, Colors.white12),
+                  _bannerActionButton('Alerts', Icons.notifications_active_outlined, onAlerts, Colors.amber.withValues(alpha: 0.25), isHighlight: true),
                 ],
               ),
           ],

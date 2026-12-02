@@ -40,13 +40,18 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
     final isTransporter = role == UserRole.transporter;
     final isAdmin = role == UserRole.admin;
     final isExpert = role == UserRole.expert;
-    final isReadOnly = role != UserRole.farmer && role != UserRole.admin && role != UserRole.transporter && role != UserRole.expert;
+    final isBuyer = role == UserRole.buyer;
+    final isReadOnly = role != UserRole.farmer &&
+        role != UserRole.admin &&
+        role != UserRole.transporter &&
+        role != UserRole.expert &&
+        !isBuyer;
 
     final roleAccentColor = isAdmin
         ? const Color(0xFF7C3AED)
         : (isTransporter
             ? const Color(0xFF2563EB)
-            : (isExpert
+            : (isExpert || isBuyer
                 ? const Color(0xFF10B981)
                 : green));
 
@@ -56,7 +61,9 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
             ? ['All', 'Route Hazards', 'Telematics', 'Cold Chain', 'Weighbridge & Tolls', 'Escrow Payout']
             : (isExpert
                 ? ['All', 'Disease Outbreaks', 'Farmer Consultations', 'Soil & Lab Tests', 'Field Rx Prescriptions', 'Advisory Payouts']
-                : ['All', 'Irrigation', 'Satellite', 'Farm Operations', 'System']));
+                : (isBuyer
+                    ? ['All', 'Stock & Expiry', 'Moisture & QC', 'Transit & Corridor', 'Escrow Actions']
+                    : ['All', 'Irrigation', 'Satellite', 'Farm Operations', 'System'])));
 
     return Scaffold(
       backgroundColor: background,
@@ -68,7 +75,9 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
                   ? 'Transporter Road & Dispatch Alerts'
                   : (isExpert
                       ? 'Agri-Expert Diagnostic & Clinical Advisory Alerts'
-                      : 'Alerts & Exceptions Board')),
+                      : (isBuyer
+                          ? 'Commercial Buyer Trade Alerts'
+                          : 'Alerts & Exceptions Board'))),
           style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: dark, fontSize: 16),
         ),
         backgroundColor: Colors.white,
@@ -154,7 +163,9 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
             ? (isDemo ? _transporterAlerts : <_AlertEntry>[])
             : (role == UserRole.expert
                 ? (isDemo ? _expertAlerts : <_AlertEntry>[])
-                : (isDemo ? _allAlerts : <_AlertEntry>[])));
+                : (role == UserRole.buyer
+                    ? (isDemo ? _buyerAlerts : <_AlertEntry>[])
+                    : (isDemo ? _allAlerts : <_AlertEntry>[]))));
     // Filter alerts by severity and source
     final alerts = alertList.where((a) {
       final matchesSeverity = a.severity == severity;
@@ -676,6 +687,69 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
       probableCause: 'Annual professional licensing and sovereign register validation.',
       likelyImpact: 'Full sovereign consultation signing authority enabled across all 10 provinces.',
       ownerSuggestion: 'Ministry Accreditation Desk',
+    ),
+  ];
+
+  static const List<_AlertEntry> _buyerAlerts = [
+    _AlertEntry(
+      title: 'Moisture Spec Deviation on Lot #B-402 (14.2%)',
+      details: 'Pre-dispatch grain lab assay recorded 14.2% moisture vs. 12.5% maximum procurement threshold on Chinhoyi 50 MT Maize lot.',
+      time: '8m ago',
+      severity: 'Critical',
+      source: 'Moisture & QC',
+      icon: Icons.fact_check_outlined,
+      confidence: 96,
+      probableCause: 'Delayed mechanical drying cycle following afternoon showers at intake silo.',
+      likelyImpact: 'Storage mold risk during bulk silo intake unless re-dried prior to loading.',
+      ownerSuggestion: 'Request Re-Drying Certificate Before Escrow Release',
+    ),
+    _AlertEntry(
+      title: 'US\$ 14,200 Escrow Pending Consignee Release (#ORD-B2B-1001)',
+      details: 'FreshMart / Harare GMB intake dock signed digital e-POD. Escrow vault ready for final release authorization.',
+      time: '19m ago',
+      severity: 'Critical',
+      source: 'Escrow Actions',
+      icon: Icons.account_balance_wallet_outlined,
+      confidence: 99,
+      probableCause: 'Weighbridge net tonnage verified within 0.2% contract tolerance.',
+      likelyImpact: 'Supplier settlement awaits buyer dual sign-off in Orders & Escrow.',
+      ownerSuggestion: 'Open Orders & Escrow -> Release Payment',
+    ),
+    _AlertEntry(
+      title: 'Beitbridge Corridor Delay on #ORD-B2B-1004 (+2 hrs)',
+      details: 'Export avocado reefer shipment delayed at southern customs queue; chamber holding steady at +3.4°C.',
+      time: '42m ago',
+      severity: 'Warning',
+      source: 'Transit & Corridor',
+      icon: Icons.local_shipping_outlined,
+      confidence: 91,
+      probableCause: 'High cross-border commercial truck volume during afternoon clearance window.',
+      likelyImpact: 'Updated port warehouse arrival shifted by 2 hours; cold-chain intact.',
+      ownerSuggestion: 'Monitor Live Consignment ETA in Orders & Escrow',
+    ),
+    _AlertEntry(
+      title: 'Mazowe 45 MT White Maize Lot Offer Expiring in 4h',
+      details: 'Reserved spot allocation at \$275/Ton closes at 17:00 CAT unless Purchase Order is locked.',
+      time: '1h ago',
+      severity: 'Warning',
+      source: 'Stock & Expiry',
+      icon: Icons.inventory_2_outlined,
+      confidence: 93,
+      probableCause: 'Competing off-take bids active from regional milling buyers.',
+      likelyImpact: 'Lot returns to open spot board if PO is not confirmed.',
+      ownerSuggestion: 'Lock Lot in Trade & Sourcing Hub',
+    ),
+    _AlertEntry(
+      title: 'EUDR Polygon & Phytosanitary Clearance Approved',
+      details: 'All 100% farm boundary polygons and residue lab checks cleared for FC-994 Soybeans contract.',
+      time: '3h ago',
+      severity: 'Info',
+      source: 'Moisture & QC',
+      icon: Icons.verified_user_outlined,
+      confidence: 99,
+      probableCause: 'Automated EUDR satellite polygon & AgriLab assay synchronization.',
+      likelyImpact: 'Batch fully audit-ready for wholesale & export compliance.',
+      ownerSuggestion: 'View Certificate in EUDR Batch Traceability',
     ),
   ];
 }

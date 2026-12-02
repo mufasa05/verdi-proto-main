@@ -292,7 +292,7 @@ class AppStateNotifier extends StateNotifier<AppState> {
         initialNav = 0; // Home / Farmer Cockpit
         break;
       case UserRole.buyer:
-        initialNav = 1; // Marketplace / B2B Trade Desk
+        initialNav = 0; // Commercial Buyer Home (default landing page)
         break;
       case UserRole.transporter:
         initialNav = 0; // Transporter Home (default landing view)
@@ -369,3 +369,11 @@ final transporterHubTabProvider = StateProvider<int>((ref) => 0);
 final consumerDeliveryAddressProvider = StateProvider<String>(
   (ref) => '14 Samora Machel Ave, Harare',
 );
+
+/// Active sub-tab inside Commercial Buyer (B2B) Trade & Sourcing Hub:
+/// 0 = Wholesale Marketplace, 1 = Trade Intelligence Hub
+final buyerTradeSourcingTabProvider = StateProvider<int>((ref) => 0);
+
+/// Active sub-tab inside Commercial Buyer (B2B) Orders & Escrow Hub:
+/// 0 = Order Operations, 1 = Escrow Status, 2 = EUDR Batch Traceability
+final buyerOrdersEscrowTabProvider = StateProvider<int>((ref) => 0);
