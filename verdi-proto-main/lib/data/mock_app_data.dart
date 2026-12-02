@@ -95,8 +95,7 @@ class MarketplaceProduct {
         location: json['location']?.toString() ?? 'Harare, ZW',
         quantity: json['quantity']?.toString() ?? '100 kg',
         distance: json['distance']?.toString() ?? '2.0 km',
-        imageUrl: json['imageUrl']?.toString() ??
-            'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+        imageUrl: json['imageUrl']?.toString() ?? 'assets/images/tomato.jpg',
         sellerId: json['sellerId']?.toString(),
       );
 }
@@ -202,7 +201,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '3,000 kg available',
       distance: '4.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/tomato.jpg',
     ),
     MarketplaceProduct(
       name: 'Maize',
@@ -213,7 +212,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '3.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Potatoes',
@@ -224,7 +223,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '500 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Onions',
@@ -235,7 +234,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '1,000 kg available',
       distance: '15 km',
-      imageUrl: 'https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/onion.jpg',
     ),
     MarketplaceProduct(
       name: 'Green Beans',
@@ -246,7 +245,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '12 km',
-      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Cabbage',
@@ -257,7 +256,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '400 kg available',
       distance: '13 km',
-      imageUrl: 'https://images.unsplash.com/photo-1598170845058-12ef4a457939?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Avocados',
@@ -268,7 +267,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '200 kg available',
       distance: '20 km',
-      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Oranges',
@@ -279,7 +278,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '22 km',
-      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Carrots',
@@ -290,7 +289,7 @@ class MockAppData {
       location: 'Harare',
       quantity: '1,500 kg available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1447175008436-08417090ea93?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sweet Potatoes',
@@ -422,7 +421,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '52 trays available',
       distance: '3.5 km',
-      imageUrl: 'https://images.unsplash.com/photo-1569288052389-dac9b01c5c0a?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Rape',
@@ -433,7 +432,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '140 bunches available',
       distance: '4.8 km',
-      imageUrl: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Cabbages',
@@ -444,7 +443,7 @@ class MockAppData {
       location: 'Bulawayo',
       quantity: '84 heads available',
       distance: '21.7 km',
-      imageUrl: 'https://images.unsplash.com/photo-1598170845058-12ef4a457939?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Drip Irrigation Kit',
@@ -477,7 +476,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '550 kg available',
       distance: '9.4 km',
-      imageUrl: 'https://images.unsplash.com/photo-1588252303782-77d4b4a1b021?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Ginger Bulbs',
@@ -488,7 +487,7 @@ class MockAppData {
       location: 'Mutare',
       quantity: '320 kg available',
       distance: '27 km',
-      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Turmeric Root',
@@ -499,7 +498,7 @@ class MockAppData {
       location: 'Chipinge',
       quantity: '190 kg available',
       distance: '34 km',
-      imageUrl: 'https://images.unsplash.com/photo-1615485290177-3e547372cf93?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Butternut Squash',
@@ -587,7 +586,7 @@ class MockAppData {
       location: 'Beitbridge',
       quantity: '2,500 kg available',
       distance: '48 km',
-      imageUrl: 'https://images.unsplash.com/photo-1534531141161-e41d133a8b50?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1590502593747-42a996133562?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Bananas',
@@ -653,7 +652,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '650 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1536511135885-364d99c43b9d?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Raw Cashew Nuts',
@@ -664,7 +663,7 @@ class MockAppData {
       location: 'Masvingo',
       quantity: '1,400 kg available',
       distance: '43 km',
-      imageUrl: 'https://images.unsplash.com/photo-1509358271058-acd02cc93898?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1596560548464-f010549b84d7?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sunflower Seeds',
@@ -675,7 +674,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '6,000 kg available',
       distance: '24 km',
-      imageUrl: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sesame Seeds',
@@ -686,7 +685,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '29 km',
-      imageUrl: 'https://images.unsplash.com/photo-1508061257972-3ac93bfe95a0?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1599599810694-b5b37304c041?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Cowpeas / Nhemba',
@@ -840,7 +839,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '150 trays available',
       distance: '3.5 km',
-      imageUrl: 'https://images.unsplash.com/photo-1569288052389-dac9b01c5c0a?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Commercial Layer Hens',
@@ -928,7 +927,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '90 packs available',
       distance: '8.0 km',
-      imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/compound_d.jpg',
     ),
     MarketplaceProduct(
       name: 'Knapsack Crop Sprayer (16L)',
@@ -939,7 +938,7 @@ class MockAppData {
       location: 'Masvingo',
       quantity: '45 units available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Solar Water Pump System (3HP)',
@@ -950,7 +949,7 @@ class MockAppData {
       location: 'Harare',
       quantity: '8 systems available',
       distance: '14 km',
-      imageUrl: 'https://images.unsplash.com/photo-1509391365360-2e959784a276?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Motorized Grain Thresher',
@@ -961,7 +960,7 @@ class MockAppData {
       location: 'Harare',
       quantity: '6 units available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/planter.jpg',
     ),
     MarketplaceProduct(
       name: 'Poultry Feeder & Drinker Set',

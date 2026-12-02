@@ -42,7 +42,7 @@ class BuyerTradeSourcingHub extends ConsumerWidget {
           ),
           Expanded(
             child: activeTab == 0
-                ? const MarketplacePage()
+                ? const MarketplacePage(embeddedInHub: true)
                 : const TradePage(),
           ),
         ],

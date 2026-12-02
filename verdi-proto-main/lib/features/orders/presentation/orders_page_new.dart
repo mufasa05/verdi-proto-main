@@ -899,7 +899,7 @@ void _showRepeatOrderDialog(BuildContext context, WidgetRef ref, OrderItem order
                       name: newOrder.product,
                       price: newOrder.total,
                       quantity: 1,
-                      imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+                      imageUrl: 'assets/images/tomato.jpg',
                       supplier: newOrder.supplier,
                     ),
                   );

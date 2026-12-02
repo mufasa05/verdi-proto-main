@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +8,7 @@ import '../state/app_state.dart';
 import '../state/platform_data_state.dart';
 import '../features/auth/state/auth_state.dart';
 import '../features/logistics/data/logistics_data.dart';
+import 'marketplace_product_image.dart';
 
 class CartDrawer extends ConsumerWidget {
   const CartDrawer({super.key});
@@ -155,31 +155,13 @@ class _CartItemCard extends ConsumerWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: item.imageUrl.startsWith('assets/')
-                ? Image.asset(
-                    item.imageUrl,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                  )
-                : CachedNetworkImage(
-                    imageUrl: item.imageUrl,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(
-                      width: 72,
-                      height: 72,
-                      color: Colors.grey.shade200,
-                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                    ),
-                    errorWidget: (context, url, error) => Container(
-                      width: 72,
-                      height: 72,
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.broken_image_outlined),
-                    ),
-                  ),
+            child: VerdiProductImage(
+              imageUrl: item.imageUrl,
+              productName: item.name,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

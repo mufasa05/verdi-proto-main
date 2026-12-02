@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../widgets/marketplace_product_image.dart';
 
 /// Dedicated Sovereign Control Console: Marketplace & Trade Floor Oversight
 class MarketplaceTradeOversightPage extends StatefulWidget {
@@ -58,7 +59,7 @@ class _MarketplaceTradeOversightPageState extends State<MarketplaceTradeOversigh
       'volume': '6,000 kg total',
       'eudr': 'VERIFIED',
       'status': 'PENDING_APPROVAL',
-      'imageUrl': 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+      'imageUrl': 'assets/images/tomato.jpg',
       'harvestDate': '18 August 2026',
       'moisture': 'Fresh Harvest',
     },
@@ -117,12 +118,13 @@ class _MarketplaceTradeOversightPageState extends State<MarketplaceTradeOversigh
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  item['imageUrl'],
+                child: VerdiProductImage(
+                  imageUrl: item['imageUrl']?.toString() ?? '',
+                  productName: item['title']?.toString(),
+                  category: item['category']?.toString(),
                   height: 160,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(height: 160, color: const Color(0xFF0B0F17), child: const Icon(Icons.image, color: textMuted)),
                 ),
               ),
               const SizedBox(height: 14),

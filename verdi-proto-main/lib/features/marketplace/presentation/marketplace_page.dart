@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,13 +10,16 @@ import '../../../state/app_state.dart';
 import '../../../state/platform_data_state.dart';
 import '../../../state/chat_state.dart';
 import '../../../widgets/cart_drawer.dart';
+import '../../../widgets/marketplace_product_image.dart';
 import '../../logistics/data/logistics_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../features/auth/state/auth_state.dart';
 import 'package:verdi/core/services/verdi_api_service.dart';
 
 class MarketplacePage extends ConsumerStatefulWidget {
-  const MarketplacePage({super.key});
+  final bool embeddedInHub;
+
+  const MarketplacePage({super.key, this.embeddedInHub = false});
 
   @override
   ConsumerState<MarketplacePage> createState() => _MarketplacePageState();
@@ -42,7 +44,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     'Potatoes',
     'Onions',
     'Beans',
+    'Vegetables',
     'Fruits',
+    'Inputs & Gear',
   ];
 
   String _selectedLocation = 'All regions';
@@ -51,7 +55,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
   String _selectedPriceRange = 'Any price';
   String _selectedSort = 'Recommended';
   String _currentViewMode = 'grid';
-  int _visibleItemCount = 8;
+  int _visibleItemCount = 12;
 
   late List<MarketplaceProduct> _allProducts;
 
@@ -65,7 +69,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '3,000 kg available',
       distance: '4.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/tomato.jpg',
     ),
     MarketplaceProduct(
       name: 'Maize',
@@ -76,7 +80,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '3.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Potatoes',
@@ -87,7 +91,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '500 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Onions',
@@ -98,7 +102,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '1,000 kg available',
       distance: '15 km',
-      imageUrl: 'https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/onion.jpg',
     ),
     MarketplaceProduct(
       name: 'Green Beans',
@@ -109,7 +113,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '12 km',
-      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Cabbage',
@@ -120,7 +124,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '400 kg available',
       distance: '13 km',
-      imageUrl: 'https://images.unsplash.com/photo-1598170845058-12ef4a457939?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Avocados',
@@ -131,7 +135,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '200 kg available',
       distance: '20 km',
-      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Oranges',
@@ -142,7 +146,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '22 km',
-      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Carrots',
@@ -153,7 +157,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Harare',
       quantity: '1,500 kg available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1447175008436-08417090ea93?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sweet Potatoes',
@@ -417,7 +421,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Harare',
       quantity: '5 units available',
       distance: '21 km',
-      imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/tractor.jpg',
     ),
     MarketplaceProduct(
       name: 'Harvest Vent Crates (50L)',
@@ -428,7 +432,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Bulawayo',
       quantity: '400 crates available',
       distance: '14 km',
-      imageUrl: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Red Chilli Peppers',
@@ -439,7 +443,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '550 kg available',
       distance: '9.4 km',
-      imageUrl: 'https://images.unsplash.com/photo-1588252303782-77d4b4a1b021?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1583119022894-919a68a3d0e3?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Ginger Bulbs',
@@ -450,7 +454,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Mutare',
       quantity: '320 kg available',
       distance: '27 km',
-      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Turmeric Root',
@@ -461,7 +465,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chipinge',
       quantity: '190 kg available',
       distance: '34 km',
-      imageUrl: 'https://images.unsplash.com/photo-1615485290177-3e547372cf93?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Butternut Squash',
@@ -549,7 +553,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Beitbridge',
       quantity: '2,500 kg available',
       distance: '48 km',
-      imageUrl: 'https://images.unsplash.com/photo-1534531141161-e41d133a8b50?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1590502593747-42a996133562?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Fresh Bananas',
@@ -615,7 +619,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '650 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1536511135885-364d99c43b9d?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Raw Cashew Nuts',
@@ -626,7 +630,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Masvingo',
       quantity: '1,400 kg available',
       distance: '43 km',
-      imageUrl: 'https://images.unsplash.com/photo-1509358271058-acd02cc93898?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1596560548464-f010549b84d7?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sunflower Seeds',
@@ -637,7 +641,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '6,000 kg available',
       distance: '24 km',
-      imageUrl: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Sesame Seeds',
@@ -648,7 +652,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '29 km',
-      imageUrl: 'https://images.unsplash.com/photo-1508061257972-3ac93bfe95a0?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1599599810694-b5b37304c041?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Cowpeas / Nhemba',
@@ -802,7 +806,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '150 trays available',
       distance: '3.5 km',
-      imageUrl: 'https://images.unsplash.com/photo-1569288052389-dac9b01c5c0a?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Commercial Layer Hens',
@@ -890,7 +894,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '90 packs available',
       distance: '8.0 km',
-      imageUrl: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/compound_d.jpg',
     ),
     MarketplaceProduct(
       name: 'Knapsack Crop Sprayer (16L)',
@@ -901,7 +905,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Masvingo',
       quantity: '45 units available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Solar Water Pump System (3HP)',
@@ -912,7 +916,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Harare',
       quantity: '8 systems available',
       distance: '14 km',
-      imageUrl: 'https://images.unsplash.com/photo-1509391365360-2e959784a276?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?fm=jpg&fit=crop&w=900&q=80',
     ),
     MarketplaceProduct(
       name: 'Motorized Grain Thresher',
@@ -923,7 +927,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Harare',
       quantity: '6 units available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/planter.jpg',
     ),
     MarketplaceProduct(
       name: 'Poultry Feeder & Drinker Set',
@@ -1045,9 +1049,11 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             location: map['location']?.toString() ?? 'Chiredzi',
             quantity: map['quantity']?.toString() ?? '100 kg available',
             distance: map['distance']?.toString() ?? '0.0 km',
-            imageUrl: (map['imageUrl']?.toString() != null && map['imageUrl'].toString().isNotEmpty)
-                ? map['imageUrl'].toString()
-                : 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80',
+            imageUrl: resolveMarketplaceImageUrl(
+              map['imageUrl']?.toString() ?? '',
+              productName: map['name']?.toString(),
+              category: map['category']?.toString(),
+            ),
           );
         }).toList();
 
@@ -1086,11 +1092,25 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
           p.seller.toLowerCase().contains(search) ||
           p.location.toLowerCase().contains(search);
 
-      final matchesTab = tab == 'All' ||
-          p.category.toLowerCase().contains(tab.toLowerCase()) ||
-          p.name.toLowerCase().contains(tab.toLowerCase());
+      final bool matchesTab;
+      if (tab == 'All') {
+        matchesTab = true;
+      } else if (tab == 'Inputs & Gear') {
+        final cat = p.category.toLowerCase();
+        matchesTab = cat == 'more' || cat == 'inputs & gear' || cat == 'livestock';
+      } else {
+        matchesTab = p.category.toLowerCase().contains(tab.toLowerCase()) ||
+            p.name.toLowerCase().contains(tab.toLowerCase());
+      }
       final matchesLocation = _selectedLocation == 'All regions' || p.location == _selectedLocation;
-      final matchesCat = _selectedCategoryFilter == 'All categories' || p.category == _selectedCategoryFilter;
+      final bool matchesCat;
+      if (_selectedCategoryFilter == 'All categories') {
+        matchesCat = true;
+      } else if (_selectedCategoryFilter == 'Inputs & Gear' || _selectedCategoryFilter == 'More') {
+        matchesCat = p.category == 'More' || p.category == 'Inputs & Gear';
+      } else {
+        matchesCat = p.category == _selectedCategoryFilter;
+      }
 
       final priceValue = double.tryParse(p.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
       final matchesPrice = switch (_selectedPriceRange) {
@@ -1423,7 +1443,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                 : (rawQty.toLowerCase().contains('kg') ? '$rawQty available' : '$rawQty kg available');
                             final finalImageUrl = (pickedImageBase64 != null && pickedImageBase64!.isNotEmpty)
                                 ? pickedImageBase64!
-                                : 'https://images.unsplash.com/photo-1592417817098-8f3d6eb19675?auto=format&fit=crop&w=900&q=80';
+                                : resolveMarketplaceImageUrl('', productName: title, category: category);
 
                             final user = ref.read(authStateProvider).user;
                             final sellerName = (user?.fullName != null && user!.fullName.trim().isNotEmpty)
@@ -1593,16 +1613,13 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                 child: SizedBox(
                   height: 220,
                   width: double.infinity,
-                  child: product.imageUrl.startsWith('data:image')
-                      ? Image.memory(base64Decode(product.imageUrl.split(',').last), fit: BoxFit.cover)
-                      : (product.imageUrl.startsWith('assets/')
-                          ? Image.asset(product.imageUrl, fit: BoxFit.cover)
-                          : CachedNetworkImage(
-                              imageUrl: product.imageUrl,
-                              fit: BoxFit.cover,
-                              placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
-                              errorWidget: (_, __, ___) => const Icon(Icons.broken_image),
-                            )),
+                  child: VerdiProductImage(
+                    imageUrl: product.imageUrl,
+                    productName: product.name,
+                    category: product.category,
+                    height: 220,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -1720,6 +1737,12 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                           'Hello! I saw your listing for ${product.name} on the marketplace. Is it still available?',
                         );
                     ref.read(appStateProvider.notifier).setNavIndex(2);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Opened direct chat with ${product.seller}'),
+                        backgroundColor: green,
+                      ),
+                    );
                   },
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: const Text('Chat with Seller'),
@@ -1792,25 +1815,26 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             final isMobile = constraints.maxWidth < 700;
             final horizontalPad = isMobile ? 14.0 : 28.0;
 
-            return CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // Top Header Bar
-                SliverToBoxAdapter(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      border: Border(
-                        bottom: BorderSide(color: Color(0xFFE7E5DF), width: 1),
-                      ),
+            return Column(
+              children: [
+                // Pinned Marketplace Top Control Bar (Search, Sell Produce, Cart)
+                Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFFE7E5DF), width: 1),
                     ),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: horizontalPad,
-                      vertical: isMobile ? 10 : 14,
-                    ),
-                    child: _buildTopHeaderRow(isMobile, isDesktopHeader, cartCount),
                   ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontalPad,
+                    vertical: isMobile ? 10 : (widget.embeddedInHub ? 10 : 14),
+                  ),
+                  child: _buildTopHeaderRow(isMobile, isDesktopHeader, cartCount),
                 ),
+                Expanded(
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
 
                 // Category Chips + Filters & Sort Button
                 SliverToBoxAdapter(
@@ -2079,7 +2103,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                       ),
 
                 // Load More Button (shown when additional items exist or expanded)
-                if (allMatchingProducts.length > 8)
+                if (allMatchingProducts.length > 12)
                   SliverToBoxAdapter(
                     child: Center(
                       child: Padding(
@@ -2088,9 +2112,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                           onPressed: () {
                             setState(() {
                               if (_visibleItemCount < allMatchingProducts.length) {
-                                _visibleItemCount += 8;
+                                _visibleItemCount += 12;
                               } else {
-                                _visibleItemCount = 8;
+                                _visibleItemCount = 12;
                               }
                             });
                           },
@@ -2120,7 +2144,10 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                 else
                   const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
-            );
+            ),
+          ),
+        ],
+      );
           },
         ),
       ),
@@ -2278,7 +2305,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                   child: InkWell(
                     onTap: () {
                       _tabController.animateTo(index);
-                      setState(() {});
+                      setState(() {
+                        _visibleItemCount = 12;
+                      });
                     },
                     borderRadius: BorderRadius.circular(999),
                     child: AnimatedContainer(
@@ -2306,6 +2335,46 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             ),
           ),
         ),
+        if (!isMobile) ...[
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFD4D4D8)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final mode in const [
+                  ('grid', Icons.grid_view_rounded, 'Grid view'),
+                  ('list', Icons.reorder_rounded, 'List view'),
+                  ('map', Icons.map_outlined, 'Map view'),
+                ])
+                  Tooltip(
+                    message: mode.$3,
+                    child: InkWell(
+                      onTap: () => setState(() => _currentViewMode = mode.$1),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: _currentViewMode == mode.$1 ? green : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(
+                          mode.$2,
+                          size: 16,
+                          color: _currentViewMode == mode.$1 ? Colors.white : const Color(0xFF52525B),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(width: 10),
         InkWell(
           onTap: _showFiltersAndSortSheet,
@@ -2761,28 +2830,12 @@ class _MarketplaceProductCard extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: p.imageUrl.startsWith('data:image')
-                          ? Image.memory(
-                              base64Decode(p.imageUrl.split(',').last),
-                              fit: BoxFit.cover,
-                            )
-                          : (p.imageUrl.startsWith('assets/')
-                              ? Image.asset(
-                                  p.imageUrl,
-                                  fit: BoxFit.cover,
-                                )
-                              : CachedNetworkImage(
-                                  imageUrl: p.imageUrl,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => Container(
-                                    color: Colors.grey.shade100,
-                                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                  ),
-                                  errorWidget: (context, url, error) => Container(
-                                    color: Colors.grey.shade100,
-                                    child: const Icon(Icons.broken_image_outlined, color: Colors.grey),
-                                  ),
-                                )),
+                      child: VerdiProductImage(
+                        imageUrl: p.imageUrl,
+                        productName: p.name,
+                        category: p.category,
+                        fit: BoxFit.cover,
+                      ),
                     ),
 
                     // Distance Pill (Top Right)
@@ -3154,17 +3207,13 @@ class _MarketplaceListTileCard extends StatelessWidget {
               // Product Image
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
+                child: VerdiProductImage(
+                  imageUrl: product.imageUrl,
+                  productName: product.name,
+                  category: product.category,
                   width: 100,
                   height: 100,
-                  child: Image.network(
-                    product.imageUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: Colors.grey.shade200,
-                      child: const Icon(Icons.grass_rounded, color: green, size: 36),
-                    ),
-                  ),
+                  fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(width: 14),
@@ -3380,8 +3429,8 @@ class _MarketplaceMapViewState extends State<_MarketplaceMapView> {
                       opacity: 0.35,
                       child: Image.network(
                         _isSatellite
-                            ? 'https://images.unsplash.com/photo-1524661135-423995f22d0b?auto=format&fit=crop&w=1200&q=80'
-                            : 'https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?auto=format&fit=crop&w=1200&q=80',
+                            ? 'https://images.unsplash.com/photo-1524661135-423995f22d0b?fm=jpg&fit=crop&w=1200&q=80'
+                            : 'https://images.unsplash.com/photo-1569336415962-a4bd9f69cd83?fm=jpg&fit=crop&w=1200&q=80',
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(color: Colors.black26),
                       ),
@@ -3487,14 +3536,13 @@ class _MarketplaceMapViewState extends State<_MarketplaceMapView> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
+                    child: VerdiProductImage(
+                      imageUrl: selected.imageUrl,
+                      productName: selected.name,
+                      category: selected.category,
                       width: 60,
                       height: 60,
-                      child: Image.network(
-                        selected.imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: Colors.grey.shade700),
-                      ),
+                      fit: BoxFit.cover,
                     ),
                   ),
                   const SizedBox(width: 12),
