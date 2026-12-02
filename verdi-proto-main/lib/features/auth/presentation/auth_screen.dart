@@ -1076,10 +1076,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 subtitle = 'Ministry of Agriculture / Agritex extension officer. Manage geofenced rural territories, offline surveys, and state emergency SMS broadcasts.';
                 tags = ['State Verified', 'Agritex Sync', 'Offline Forms', 'Emergency SMS'];
                 break;
-              case ExpertPersona.companyAgronomist:
-                subtitle = 'Internal agronomist for contract farming / agribusiness (SeedCo, Delta, Olivine). Air-gapped data firewall, outgrower dispatch SLAs, and input warehouse syncing.';
-                tags = ['Air-Gapped Firewall', 'Outgrower SLAs', 'Corporate SKU Match'];
-                break;
             }
 
             return Padding(
@@ -1316,37 +1312,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         hintText: 'e.g. Mazowe District (Ward 4 & 5)',
                         hintStyle: TextStyle(color: Colors.black26),
                         prefixIcon: Icon(Icons.map_outlined, size: 20),
-                      ),
-                    ),
-                  ] else ...[
-                    // Corporate Agronomist
-                    TextFormField(
-                      controller: _practiceOrOrgNameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Agribusiness / Corporate Employer',
-                        hintText: 'e.g. SeedCo, Delta Outgrower Scheme, Tanganda',
-                        hintStyle: TextStyle(color: Colors.black26),
-                        prefixIcon: Icon(Icons.domain_outlined, size: 20),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _licenseOrStaffIdCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Corporate Employee / Staff ID',
-                        hintText: 'e.g. SC-AGR-4491',
-                        hintStyle: TextStyle(color: Colors.black26),
-                        prefixIcon: Icon(Icons.badge_outlined, size: 20),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _districtOrStationCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Assigned Scheme Block / Depot',
-                        hintText: 'e.g. Banket Malt Barley Contract Scheme',
-                        hintStyle: TextStyle(color: Colors.black26),
-                        prefixIcon: Icon(Icons.warehouse_outlined, size: 20),
                       ),
                     ),
                   ],

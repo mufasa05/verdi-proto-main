@@ -359,14 +359,20 @@ class _AppShellState extends ConsumerState<AppShell> {
                 body: IndexedStack(index: safeNavIndex, children: pages),
                 bottomNavigationBar: isFarmer
                     ? NavigationBar(
-                        selectedIndex: safeNavIndex == 11 ? 1 : (safeNavIndex == 1 ? 2 : 0),
+                        selectedIndex: safeNavIndex == 11
+                            ? 1
+                            : (safeNavIndex == 1
+                                ? 2
+                                : (safeNavIndex == 30 ? 3 : 0)),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
                             _navigateTo(0); // Home
                           } else if (destIdx == 1) {
                             _navigateTo(11); // Farm Operations Hub
-                          } else {
+                          } else if (destIdx == 2) {
                             _navigateTo(1); // Marketplace
+                          } else {
+                            _navigateTo(30); // Community Hub
                           }
                         },
                         destinations: const [
@@ -384,6 +390,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                             icon: Icon(Icons.storefront_outlined),
                             selectedIcon: Icon(Icons.storefront_rounded),
                             label: 'Marketplace',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.groups_2_outlined),
+                            selectedIcon: Icon(Icons.groups_2_rounded),
+                            label: 'Community',
                           ),
                         ],
                       )
@@ -644,6 +655,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isHome = safeNavIndex == 0;
     final isFarmHub = safeNavIndex == 11;
     final isMarketplace = safeNavIndex == 1;
+    final isCommunity = safeNavIndex == 30;
 
     return Container(
       height: 56,
@@ -724,7 +736,15 @@ class _AppShellState extends ConsumerState<AppShell> {
             isDark: isDark,
             onTap: () => _navigateTo(1),
           ),
-          if (!isHome && !isFarmHub && !isMarketplace) ...[
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Community',
+            icon: Icons.groups_2_rounded,
+            isSelected: isCommunity,
+            isDark: isDark,
+            onTap: () => _navigateTo(30),
+          ),
+          if (!isHome && !isFarmHub && !isMarketplace && !isCommunity) ...[
             const SizedBox(width: 12),
             TextButton.icon(
               onPressed: _goBack,

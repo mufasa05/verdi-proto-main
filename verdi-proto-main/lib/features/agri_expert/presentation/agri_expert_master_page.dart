@@ -134,8 +134,6 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage>
         return _buildIndependentConsultantDesk(context, state);
       case ExpertPersona.governmentExtension:
         return _buildGovernmentWardOperationsDesk(context, state);
-      case ExpertPersona.companyAgronomist:
-        return _buildCorporateAgronomistDesk(context, state);
     }
   }
 
@@ -485,100 +483,6 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage>
     );
   }
 
-  // 🏢 3. Corporate Agronomist Desk
-  Widget _buildCorporateAgronomistDesk(BuildContext context, AgriExpertState state) {
-    final tasks = state.corporateTasks;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Air-Gapped Firewall Header
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFAF5FF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE9D5FF)),
-            ),
-            child: Row(
-              children: const [
-                Icon(Icons.shield, color: Color(0xFF7C3AED), size: 22),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Corporate Data Firewall Active: Outgrower contract data and proprietary fertilizer blends are isolated from public/independent consultant visibility.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF5B21B6), fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          Text('Priority Outgrower Task Dispatches (2h Emergency SLA)', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-
-          if (tasks.isEmpty)
-            _buildEmptyStateCard(
-              icon: Icons.assignment_outlined,
-              title: 'No Active Corporate Dispatches',
-              description: 'Urgent pest anomalies reported by contracted outgrower scheme farmers will route to this dashboard for rapid field dispatch.',
-            )
-          else
-            ...tasks.map((t) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(6)),
-                          child: Text(t.urgency, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 11, fontWeight: FontWeight.bold)),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(t.outgrowerBlock, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: const Color(0xFFF3E8FF), borderRadius: BorderRadius.circular(6)),
-                          child: Text(t.status, style: const TextStyle(color: Color(0xFF7C3AED), fontSize: 11, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text('Contract Farmer: ${t.farmerName} • Crop: ${t.targetCrop}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    Text('Issue: ${t.issueReported}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8)),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.inventory_2_outlined, size: 16, color: Color(0xFF7C3AED)),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text('Central Warehouse Match: ${t.inStockWarehouseSku}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)))),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )),
-        ],
-      ),
-    );
-  }
-
   // ───────────────────────────────────────────────────────────────────────────
   // TAB 2: DIAGNOSTICS & GIS RX PAD
   // ───────────────────────────────────────────────────────────────────────────
@@ -688,21 +592,35 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Cross-Stakeholder Agri Community', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const Text('Post agronomic field updates, answer farmer questions, and publish bulletins', style: TextStyle(fontSize: 12.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
+                  const Text('Publish agronomic field updates, sync government awareness & answer farmers live', style: TextStyle(fontSize: 12.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
                 ],
               ),
-              ElevatedButton.icon(
-                onPressed: () => _showCreateCommunityPostDialog(context),
-                icon: const Icon(Icons.post_add, size: 16),
-                label: const Text('Post Update'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(30),
+                    icon: const Icon(Icons.groups_2_outlined, size: 16),
+                    label: const Text('Open Shared Community Hub'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _showCreateCommunityPostDialog(context),
+                    icon: const Icon(Icons.post_add, size: 16),
+                    label: const Text('Post Update'),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+                  ),
+                ],
               ),
             ],
           ),

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// The 3 distinct operating personas for Agri-Experts
+/// The 2 distinct operating personas for Agri-Experts
 enum ExpertPersona {
   independentConsultant, // 👤 The Business Model: Private agronomy consultants, soil labs, private billing
-  governmentExtension,   // 🏛️ The Public Model: Agritex, district territorial extension, public M&E
-  companyAgronomist;     // 🏢 The Corporate Model: SeedCo/Delta outgrower managers, warehouse input sync
+  governmentExtension;   // 🏛️ The Public Model: Agritex, district territorial extension, public M&E
 
   String get label {
     switch (this) {
@@ -12,8 +11,6 @@ enum ExpertPersona {
         return 'Independent Consultant';
       case ExpertPersona.governmentExtension:
         return 'Government Extension Worker';
-      case ExpertPersona.companyAgronomist:
-        return 'Corporate Agronomist';
     }
   }
 
@@ -23,8 +20,6 @@ enum ExpertPersona {
         return 'PRIVATE ADVISORY';
       case ExpertPersona.governmentExtension:
         return 'AGRITEX (MINISTRY OF AGRI)';
-      case ExpertPersona.companyAgronomist:
-        return 'CORPORATE AGRI-ENTERPRISE';
     }
   }
 
@@ -34,8 +29,6 @@ enum ExpertPersona {
         return Icons.business_center_outlined;
       case ExpertPersona.governmentExtension:
         return Icons.account_balance_outlined;
-      case ExpertPersona.companyAgronomist:
-        return Icons.domain_outlined;
     }
   }
 
@@ -45,8 +38,6 @@ enum ExpertPersona {
         return const Color(0xFF10B981); // Emerald
       case ExpertPersona.governmentExtension:
         return const Color(0xFF3B82F6); // Blue
-      case ExpertPersona.companyAgronomist:
-        return const Color(0xFF8B5CF6); // Purple
     }
   }
 }
@@ -592,7 +583,7 @@ class ExtensionBroadcastAlert {
   });
 }
 
-/// 🏢 Corporate Agronomist Task & Outgrower Dispatch
+/// Legacy contract-scheme task dispatch record model
 class CorporateTaskDispatch {
   final String id;
   final String outgrowerBlock;

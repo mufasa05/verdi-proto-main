@@ -122,7 +122,17 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
         articles: [],
         communityQnAs: [],
         consultantClients: [],
-        extensionAlerts: [],
+        extensionAlerts: const [
+          ExtensionBroadcastAlert(
+            id: 'ALR-LIVE-01',
+            title: 'Agritex Advisory: Optimal Moisture & Early Maize Planting Window',
+            targetWardDistrict: 'National Public Extension Desk',
+            recipientFarmersCount: 3200,
+            alertType: 'Government Awareness',
+            channel: 'App Community & SMS Broadcast',
+            sentAt: 'Today, 07:30 AM',
+          ),
+        ],
         corporateTasks: [],
         offlineRecords: [],
         serviceListings: [
@@ -142,16 +152,45 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
             createdAt: 'Today',
           ),
         ],
-        communityPosts: [
-          const CommunityPost(
+        communityPosts: const [
+          CommunityPost(
+            id: 'POST-GOV-01',
+            authorName: 'Ministry of Agriculture & Agritex',
+            authorRoleTitle: 'Government Awareness • Public Extension',
+            isExpert: true,
+            isVerifiedByState: true,
+            cropCategory: 'Maize & Cereals',
+            districtLocation: 'All Agricultural Wards',
+            title: 'Government Awareness: Early-Rains Basal Fertilizer & Armyworm Vigilance',
+            content: 'Farmers across Mashonaland, Masvingo, and Lowveld wards are advised to inspect early maize whorls weekly and confirm Command/GMB input voucher redemption at district depots.',
+            upvotes: 42,
+            timestamp: '1 hour ago',
+          ),
+          CommunityPost(
             id: 'POST-01',
             authorName: 'Dr. Nyasha Sibanda',
             authorRoleTitle: 'Agronomy Specialist',
+            isExpert: true,
+            isVerifiedByState: false,
             cropCategory: 'Maize & Cereals',
             districtLocation: 'Mashonaland West',
             title: 'Early Season Scouting Advisory for Fall Armyworm',
             content: 'Please inspect the central whorl of young maize plants at the V2 to V4 leaf stage. Look for translucent leaf windowing and green frass.',
+            upvotes: 28,
             timestamp: '2 hours ago',
+          ),
+          CommunityPost(
+            id: 'POST-FRM-01',
+            authorName: 'Tendai Chigodora',
+            authorRoleTitle: 'Farmer • Chiredzi District',
+            isExpert: false,
+            isVerifiedByState: false,
+            cropCategory: 'Horticulture & Vegetables',
+            districtLocation: 'Chiredzi Ward 4',
+            title: 'Question for Experts: Tomato Leaf Curl Mitigation After Warm Nights',
+            content: 'Has anyone noticed whitefly pressure rising on Rodade tomatoes along the Lowveld drip blocks this week? Looking for recommended rotation intervals.',
+            upvotes: 14,
+            timestamp: '4 hours ago',
           ),
         ],
         changeInquiries: [],
@@ -491,6 +530,37 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
       ],
       communityPosts: const [
         CommunityPost(
+          id: 'POST-GOV-DEMO-01',
+          authorName: 'Ministry of Agriculture & Agritex',
+          authorRoleTitle: 'Government Awareness • Biosecurity Desk',
+          isExpert: true,
+          isVerifiedByState: true,
+          cropCategory: 'Maize & Cereals',
+          districtLocation: 'Mazowe & National Corridors',
+          title: 'GOVT AWARENESS: Fall Armyworm Containment & Free Ward Diagnostic Clinics',
+          content: 'State Agritex extension teams are stationed across Mazowe Wards 4, 5 & 7 this week. Subsidized bio-selective traps and scouting guides are available at local Rural Service Centers.',
+          upvotes: 118,
+          timestamp: '45 mins ago',
+          comments: [
+            CommunityComment(
+              id: 'COM-GOV-01',
+              authorName: 'Tendai Chigodora',
+              authorRoleTag: 'Farmer • Chiredzi',
+              isVerifiedExpert: false,
+              content: 'Appreciated! Can smallholder growers in Masvingo also collect traps at the district depot?',
+              timestamp: '20 mins ago',
+            ),
+            CommunityComment(
+              id: 'COM-GOV-02',
+              authorName: 'Evelyn Moyo',
+              authorRoleTag: 'Agritex Officer',
+              isVerifiedExpert: true,
+              content: 'Yes, Masvingo & Lowveld ward depots have fresh stock allocated from Monday morning.',
+              timestamp: '10 mins ago',
+            ),
+          ],
+        ),
+        CommunityPost(
           id: 'POST-01',
           authorName: 'Dr. Nyasha Sibanda',
           authorRoleTitle: 'Chief Agronomist (ZAPB-LIC-2014)',
@@ -498,7 +568,7 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
           isVerifiedByState: true,
           cropCategory: 'Maize & Cereals',
           districtLocation: 'Mazowe & Chinhoyi',
-          title: '🚨 Urgent: Scout Maize Whorls for Fall Armyworm Stage 2 Larvae',
+          title: 'Urgent: Scout Maize Whorls for Fall Armyworm Stage 2 Larvae',
           content: 'We are observing significant egg clusters following the recent warm spell. If you find windowing on >5% of plants in seed maize or >15% in grain, apply Coragen 200SC or bio-insecticide Bacillus thuringiensis immediately before larvae burrow into stems.',
           upvotes: 72,
           timestamp: '3 hours ago',
@@ -506,12 +576,25 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
             CommunityComment(
               id: 'COM-01',
               authorName: 'Tariro Hove (Nyabira Farmer)',
-              authorRoleTag: 'Commercial Farmer',
+              authorRoleTag: 'Farmer • Nyabira',
               isVerifiedExpert: false,
               content: 'Thank you Doctor! We noticed this in Field 3 yesterday and applied targeted whorl drench today.',
               timestamp: '1 hour ago',
             ),
           ],
+        ),
+        CommunityPost(
+          id: 'POST-FRM-DEMO-01',
+          authorName: 'Tendai Chigodora',
+          authorRoleTitle: 'Farmer • Chiredzi District',
+          isExpert: false,
+          isVerifiedByState: false,
+          cropCategory: 'Horticulture & Vegetables',
+          districtLocation: 'Chiredzi, Masvingo',
+          title: 'Drip Moisture Calibration & Tomato Blossom-End Rot Prevention',
+          content: 'Switched our Chiredzi tomatoes to 24% VWC morning-only drip pulses with calcium nitrate fertigation — zero blossom-end rot so far this week!',
+          upvotes: 39,
+          timestamp: '5 hours ago',
         ),
       ],
       changeInquiries: const [],
@@ -624,6 +707,10 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
     state = state.copyWith(articles: [article, ...state.articles]);
   }
 
+  void askFarmerQuestion(CommunityQnA qna) {
+    state = state.copyWith(communityQnAs: [qna, ...state.communityQnAs]);
+  }
+
   void answerCommunityQnA(String qnaId, String answer) {
     final updated = state.communityQnAs.map((q) {
       if (q.id == qnaId) {
@@ -676,8 +763,23 @@ class AgriExpertNotifier extends StateNotifier<AgriExpertState> {
   }
 
   void broadcastGovernmentAlert(ExtensionBroadcastAlert alert) {
+    final linkedPost = CommunityPost(
+      id: 'POST-ALERT-${alert.id}',
+      authorName: 'Ministry of Agriculture & Agritex',
+      authorRoleTitle: 'Government Awareness • ${alert.alertType}',
+      isExpert: true,
+      isVerifiedByState: true,
+      cropCategory: 'Maize & Cereals',
+      districtLocation: alert.targetWardDistrict,
+      title: alert.title,
+      content:
+          'Official public awareness advisory dispatched via ${alert.channel} to ${alert.recipientFarmersCount} farmers in ${alert.targetWardDistrict}.',
+      upvotes: 1,
+      timestamp: alert.sentAt,
+    );
     state = state.copyWith(
       extensionAlerts: [alert, ...state.extensionAlerts],
+      communityPosts: [linkedPost, ...state.communityPosts],
     );
   }
 

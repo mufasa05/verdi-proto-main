@@ -8,6 +8,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/state/auth_state.dart';
+import '../../agri_expert/data/agri_expert_models.dart';
+import '../../agri_expert/state/agri_expert_state.dart';
 import '../../../state/app_state.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -574,6 +576,31 @@ class _GovernmentPageState extends ConsumerState<GovernmentPage>
                   ],
                 ),
               ],
+            ),
+          ),
+          // Community & Awareness Portal shortcut
+          InkWell(
+            onTap: () => ref.read(appStateProvider.notifier).setNavIndex(30),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: GovernmentPage.green.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: GovernmentPage.green.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.groups_2_rounded, color: GovernmentPage.green, size: 15),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Community',
+                    style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
+                ],
+              ),
             ),
           ),
           // Sovereign alert notification bell
@@ -2298,16 +2325,42 @@ class _GovernmentPageState extends ConsumerState<GovernmentPage>
             const SizedBox(height: 20),
             _actionButton(Icons.warning_amber_rounded, 'Raise Quarantine Alert', GovernmentPage.red, () {
               if (_outbreakPestCtrl.text.isNotEmpty) {
+                final pestName = _outbreakPestCtrl.text.trim();
+                final locName = _outbreakLocCtrl.text.trim().isEmpty
+                    ? 'Domboshava Fields'
+                    : _outbreakLocCtrl.text.trim();
+                final officerName = _outbreakOfficerCtrl.text.trim().isEmpty
+                    ? 'Evelyn Moyo'
+                    : _outbreakOfficerCtrl.text.trim();
+
                 setState(() {
                   _outbreaks.insert(0, {
-                    'id': 'OUT-${105 + _outbreaks.length}', 'pest': _outbreakPestCtrl.text.trim(), 'type': _outbreakType,
-                    'location': _outbreakLocCtrl.text.trim().isEmpty ? 'Domboshava Fields' : _outbreakLocCtrl.text.trim(),
+                    'id': 'OUT-${105 + _outbreaks.length}', 'pest': pestName, 'type': _outbreakType,
+                    'location': locName,
                     'severity': _outbreakSeverity, 'date': 'Today, 08:30', 'status': 'Quarantine Ordered',
-                    'affectedHa': 340, 'officer': _outbreakOfficerCtrl.text.trim().isEmpty ? 'Evelyn Moyo' : _outbreakOfficerCtrl.text.trim(),
+                    'affectedHa': 340, 'officer': officerName,
                   });
                   _outbreakPestCtrl.clear(); _outbreakLocCtrl.clear(); _outbreakOfficerCtrl.clear();
                 });
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Quarantine Alert Raised & Dispatched!'), backgroundColor: GovernmentPage.red));
+
+                ref.read(agriExpertProvider.notifier).broadcastGovernmentAlert(
+                      ExtensionBroadcastAlert(
+                        id: 'MIN-${DateTime.now().millisecondsSinceEpoch % 10000}',
+                        title: 'MINISTRY BIOSECURITY ALERT: $pestName ($locName)',
+                        targetWardDistrict: locName,
+                        recipientFarmersCount: 2450,
+                        alertType: '$_outbreakSeverity Quarantine Advisory',
+                        channel: 'Ministry Community & SMS Dispatch',
+                        sentAt: 'Just now',
+                      ),
+                    );
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Quarantine Alert Raised & Synced to Community Hub!'),
+                    backgroundColor: GovernmentPage.red,
+                  ),
+                );
               }
             }),
           ]),
