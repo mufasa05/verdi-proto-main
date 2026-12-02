@@ -220,7 +220,7 @@ class _TransporterTelemetryPageState
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1150),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: SingleChildScrollView(
               padding: EdgeInsets.all(isWide ? 24 : 14),
               child: Column(

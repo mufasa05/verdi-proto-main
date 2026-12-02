@@ -133,7 +133,7 @@ class _BuyerSubTabHeader extends StatelessWidget {
       child: Align(
         alignment: Alignment.center,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1260),
+          constraints: const BoxConstraints(maxWidth: double.infinity),
           child: Wrap(
             spacing: 12,
             runSpacing: 10,

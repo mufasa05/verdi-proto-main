@@ -58,7 +58,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1260),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               padding: MediaQuery.of(context).size.width < 600

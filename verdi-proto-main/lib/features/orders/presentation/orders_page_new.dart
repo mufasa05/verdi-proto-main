@@ -331,7 +331,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: SingleChildScrollView(
               padding: width < 600 ? const EdgeInsets.all(12) : const EdgeInsets.all(20),
               child: Column(

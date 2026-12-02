@@ -104,7 +104,7 @@ class _NotificationCenterPageState extends ConsumerState<NotificationCenterPage>
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -293,7 +293,7 @@ class _WeatherPageState extends ConsumerState<WeatherPage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: state.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : state.weather == null

@@ -461,7 +461,7 @@ class _SatellitesPageState extends ConsumerState<SatellitesPage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(

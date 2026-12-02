@@ -35,7 +35,7 @@ class TransporterConsoleTabsView extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.center,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1260),
+                  constraints: const BoxConstraints(maxWidth: double.infinity),
                   child: Wrap(
                     spacing: 10,
                     runSpacing: 10,
@@ -427,7 +427,7 @@ class _FindLoadsTabState extends ConsumerState<_FindLoadsTab> {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1260),
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isMobile ? 14 : 24),
           child: Column(
@@ -1209,7 +1209,7 @@ class _MyTripsAndFleetTabState extends ConsumerState<_MyTripsAndFleetTab> {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1260),
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isMobile ? 14 : 24),
           child: Column(

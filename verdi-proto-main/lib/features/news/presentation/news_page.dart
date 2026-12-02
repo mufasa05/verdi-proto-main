@@ -195,7 +195,7 @@ class _NewsPageState extends State<NewsPage> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
+            constraints: const BoxConstraints(maxWidth: double.infinity),
             child: Column(
               children: [
                 // Top Search and Filter Bar
