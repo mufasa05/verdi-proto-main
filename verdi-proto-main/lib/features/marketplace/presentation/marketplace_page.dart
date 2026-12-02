@@ -1581,6 +1581,50 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     _scaffoldKey.currentState?.openEndDrawer();
   }
 
+  void _openCheckout() {
+    final cart = ref.read(cartProvider);
+    if (cart.items.isEmpty) {
+      _openCart();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your cart is empty. Add produce first to checkout.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const CheckoutDialog(),
+    );
+  }
+
+  void _addProductToCart(MarketplaceProduct p) {
+    ref.read(cartProvider.notifier).addItem(
+          CartItem(
+            id: '${p.name}-${p.seller}',
+            name: p.name,
+            price: p.price,
+            quantity: 1,
+            imageUrl: p.imageUrl,
+            supplier: p.seller,
+          ),
+        );
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${p.name} added to cart!'),
+        duration: const Duration(seconds: 3),
+        action: SnackBarAction(
+          label: 'Checkout',
+          textColor: Colors.white,
+          onPressed: _openCheckout,
+        ),
+      ),
+    );
+  }
+
   void _showProductDetails(BuildContext context, MarketplaceProduct product, VoidCallback onAddToCart) {
     showModalBottomSheet(
       context: context,
@@ -1797,7 +1841,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
 
   @override
   Widget build(BuildContext context) {
-    final cartCount = ref.watch(cartProvider).itemCount;
+    final cartState = ref.watch(cartProvider);
+    final cartCount = cartState.itemCount;
+    final cartTotal = cartState.total;
     final allMatchingProducts = _filteredProducts;
     final displayedProducts = allMatchingProducts.take(_visibleItemCount).toList();
     final isDemo = ref.watch(isDemoModeProvider);
@@ -1817,7 +1863,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
 
             return Column(
               children: [
-                // Pinned Marketplace Top Control Bar (Search, Sell Produce, Cart)
+                // Pinned Marketplace Top Control Bar (Search, Sell Produce, Cart, Checkout)
                 Container(
                   decoration: const BoxDecoration(
                     color: Colors.white,
@@ -1829,7 +1875,12 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                     horizontal: horizontalPad,
                     vertical: isMobile ? 10 : (widget.embeddedInHub ? 10 : 14),
                   ),
-                  child: _buildTopHeaderRow(isMobile, isDesktopHeader, cartCount),
+                  child: _buildTopHeaderRow(
+                    isMobile,
+                    isDesktopHeader,
+                    cartCount,
+                    cartTotal,
+                  ),
                 ),
                 Expanded(
                   child: CustomScrollView(
@@ -1895,35 +1946,12 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                      child: _MarketplaceMapView(
                                        products: displayedProducts,
                                        onOpenTransport: _showNearbyTransportBottomSheet,
-                                       onAddToCart: (p) {
-                                         ref.read(cartProvider.notifier).addItem(
-                                               CartItem(
-                                                 id: '${p.name}-${p.seller}',
-                                                 name: p.name,
-                                                 price: p.price,
-                                                 quantity: 1,
-                                                 imageUrl: p.imageUrl,
-                                                 supplier: p.seller,
-                                               ),
-                                             );
-                                         ScaffoldMessenger.of(context).showSnackBar(
-                                           SnackBar(
-                                             content: Text('${p.name} added to cart!'),
-                                           ),
-                                         );
-                                       },
-                                       onViewDetails: (p) => _showProductDetails(context, p, () {
-                                         ref.read(cartProvider.notifier).addItem(
-                                               CartItem(
-                                                 id: '${p.name}-${p.seller}',
-                                                 name: p.name,
-                                                 price: p.price,
-                                                 quantity: 1,
-                                                 imageUrl: p.imageUrl,
-                                                 supplier: p.seller,
-                                               ),
-                                             );
-                                       }),
+                                       onAddToCart: (p) => _addProductToCart(p),
+                                       onViewDetails: (p) => _showProductDetails(
+                                         context,
+                                         p,
+                                         () => _addProductToCart(p),
+                                       ),
                                      ),
                                    )
                                  : _currentViewMode == 'list'
@@ -1969,36 +1997,13 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                                    ),
                                                  );
                                                },
-                                               onAddToCart: () {
-                                                 ref.read(cartProvider.notifier).addItem(
-                                                       CartItem(
-                                                         id: '${p.name}-${p.seller}',
-                                                         name: p.name,
-                                                         price: p.price,
-                                                         quantity: 1,
-                                                         imageUrl: p.imageUrl,
-                                                         supplier: p.seller,
-                                                       ),
-                                                     );
-                                                 ScaffoldMessenger.of(context).showSnackBar(
-                                                   SnackBar(
-                                                     content: Text('${p.name} added to cart!'),
-                                                   ),
-                                                 );
-                                               },
+                                               onAddToCart: () => _addProductToCart(p),
                                                onViewDetails: () {
-                                                 _showProductDetails(context, p, () {
-                                                   ref.read(cartProvider.notifier).addItem(
-                                                         CartItem(
-                                                           id: '${p.name}-${p.seller}',
-                                                           name: p.name,
-                                                           price: p.price,
-                                                           quantity: 1,
-                                                           imageUrl: p.imageUrl,
-                                                           supplier: p.seller,
-                                                         ),
-                                                       );
-                                                 });
+                                                 _showProductDetails(
+                                                   context,
+                                                   p,
+                                                   () => _addProductToCart(p),
+                                                 );
                                                },
                                              );
                                            },
@@ -2056,43 +2061,13 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                                    ),
                                                  );
                                                },
-                                               onAddToCart: () {
-                                                 ref.read(cartProvider.notifier).addItem(
-                                                       CartItem(
-                                                         id: '${p.name}-${p.seller}',
-                                                         name: p.name,
-                                                         price: p.price,
-                                                         quantity: 1,
-                                                         imageUrl: p.imageUrl,
-                                                         supplier: p.seller,
-                                                       ),
-                                                     );
-                                                 ScaffoldMessenger.of(context).showSnackBar(
-                                                   SnackBar(
-                                                     content: Text('${p.name} added to cart!'),
-                                                     duration: const Duration(seconds: 3),
-                                                   ),
-                                                 );
-                                               },
+                                               onAddToCart: () => _addProductToCart(p),
                                                onViewDetails: () {
-                                                 _showProductDetails(context, p, () {
-                                                   ref.read(cartProvider.notifier).addItem(
-                                                         CartItem(
-                                                           id: '${p.name}-${p.seller}',
-                                                           name: p.name,
-                                                           price: p.price,
-                                                           quantity: 1,
-                                                           imageUrl: p.imageUrl,
-                                                           supplier: p.seller,
-                                                         ),
-                                                       );
-                                                   ScaffoldMessenger.of(context).showSnackBar(
-                                                     SnackBar(
-                                                       content: Text('${p.name} added to cart!'),
-                                                       duration: const Duration(seconds: 3),
-                                                     ),
-                                                   );
-                                                 });
+                                                 _showProductDetails(
+                                                   context,
+                                                   p,
+                                                   () => _addProductToCart(p),
+                                                 );
                                                },
                                                isMobile: isMobile,
                                              );
@@ -2154,7 +2129,16 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     );
   }
 
-  Widget _buildTopHeaderRow(bool isMobile, bool isDesktopHeader, int cartCount) {
+  Widget _buildTopHeaderRow(
+    bool isMobile,
+    bool isDesktopHeader,
+    int cartCount,
+    double cartTotal,
+  ) {
+    final checkoutLabel = cartCount > 0
+        ? 'Checkout (\$${cartTotal.toStringAsFixed(2)})'
+        : 'Checkout';
+
     if (!isDesktopHeader) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2175,24 +2159,49 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                   ),
                   child: Text(
                     'Sell Produce',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton(
+                child: OutlinedButton.icon(
                   onPressed: _openCart,
+                  icon: const Icon(Icons.shopping_cart_outlined, size: 15),
+                  label: Text(
+                    'Cart ($cartCount)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: green,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: green),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _openCheckout,
+                  icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 15),
+                  label: Text(
+                    cartCount > 0 ? '\$${cartTotal.toStringAsFixed(2)}' : 'Checkout',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12.5),
+                  ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: green,
+                    backgroundColor: cartCount > 0 ? green : const Color(0xFF0F172A),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  child: Text(
-                    'Cart ($cartCount)',
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
                   ),
                 ),
               ),
@@ -2222,7 +2231,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             ),
           ),
         ),
-        const SizedBox(width: 24),
+        const SizedBox(width: 20),
         OutlinedButton(
           onPressed: _showSellProductDialog,
           style: OutlinedButton.styleFrom(
@@ -2230,26 +2239,43 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             backgroundColor: Colors.white,
             side: const BorderSide(color: Color(0xFFD4D4D8)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           ),
           child: Text(
             'Sell Produce',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
           ),
         ),
-        const SizedBox(width: 10),
-        ElevatedButton(
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
           onPressed: _openCart,
+          icon: const Icon(Icons.shopping_cart_outlined, size: 16),
+          label: Text(
+            'Cart ($cartCount)',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: green,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: green),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ElevatedButton.icon(
+          onPressed: _openCheckout,
+          icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 16),
+          label: Text(
+            checkoutLabel,
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5),
+          ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: green,
+            backgroundColor: cartCount > 0 ? green : const Color(0xFF0F172A),
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          ),
-          child: Text(
-            'Cart ($cartCount)',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           ),
         ),
       ],
