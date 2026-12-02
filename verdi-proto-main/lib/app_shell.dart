@@ -70,9 +70,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       final prev = _navHistory.removeLast();
       ref.read(appStateProvider.notifier).setNavIndex(prev);
     } else {
-      final current = ref.read(appStateProvider).navIndex;
-      if (current != 0) {
-        ref.read(appStateProvider.notifier).setNavIndex(0);
+      final appState = ref.read(appStateProvider);
+      final homeIndex = appState.role == UserRole.government ? 18 : 0;
+      if (appState.navIndex != homeIndex) {
+        ref.read(appStateProvider.notifier).setNavIndex(homeIndex);
       }
     }
   }
@@ -99,9 +100,11 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     final width = MediaQuery.of(context).size.width;
     final isDesktop = width >= 900;
+    final isGovernment = state.role == UserRole.government;
+    final homeIndex = isGovernment ? 18 : 0;
 
     final pages = [
-      const HomePage(), // index 0: Home
+      isGovernment ? const GovernmentPage() : const HomePage(), // index 0: Home (Ministry uses Ministry Command)
       const MarketplacePage(), // index 1: Marketplace
       const ChatsPage(), // index 2: My Chats (Direct Stakeholder Messaging)
       const AnalyticsPage(), // index 3: Analytics
@@ -168,7 +171,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           final alertCount =
               context.watch<WeatherProvider>().weather?.alerts.length ?? 0;
           final sidebar = Sidebar(
-            selectedIndex: state.navIndex,
+            selectedIndex: isGovernment && state.navIndex == 0 ? 18 : state.navIndex,
             notificationBadge: alertCount > 0 ? '$alertCount' : null,
             onSelect: (index) {
               _navigateTo(index);
@@ -234,7 +237,8 @@ class _AppShellState extends ConsumerState<AppShell> {
 
           return GlobalVoiceAgentOverlay(
             child: PopScope(
-              canPop: _navHistory.isEmpty && state.navIndex == 0,
+              canPop: _navHistory.isEmpty &&
+                  (state.navIndex == homeIndex || (isGovernment && state.navIndex == 0)),
               onPopInvokedWithResult: (didPop, result) {
                 if (didPop) return;
                 _goBack();
@@ -243,7 +247,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                 key: _scaffoldKey,
                 appBar: AppBar(
                   automaticallyImplyLeading: false,
-                  leading: (state.navIndex != 0 || _navHistory.isNotEmpty)
+                  leading: ((state.navIndex != homeIndex || _navHistory.isNotEmpty) &&
+                          !(isGovernment && state.navIndex == 0 && _navHistory.isEmpty))
                       ? IconButton(
                           icon: const Icon(Icons.arrow_back),
                           onPressed: _goBack,
@@ -314,11 +319,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                         child: _buildConsumerProfileMenu(context, isDark),
                       )
                     else ...[
-                      if (state.navIndex != 0)
+                      if (state.navIndex != homeIndex && !(isGovernment && state.navIndex == 0))
                         IconButton(
                           icon: const Icon(Icons.home_outlined),
-                          tooltip: 'Return to Home',
-                          onPressed: () => _navigateTo(0),
+                          tooltip: isGovernment ? 'Ministry Command' : 'Return to Home',
+                          onPressed: () => _navigateTo(homeIndex),
                         ),
                       IconButton(
                         icon: const Icon(Icons.grid_view_outlined),
@@ -435,7 +440,48 @@ class _AppShellState extends ConsumerState<AppShell> {
                                   ),
                                 ],
                               )
-                            : NavigationBar(
+                            : (isGovernment
+                                ? NavigationBar(
+                                    selectedIndex: (safeNavIndex == 18 || safeNavIndex == 0)
+                                        ? 0
+                                        : (safeNavIndex == 8
+                                            ? 1
+                                            : (safeNavIndex == 13 ? 2 : 3)),
+                                    onDestinationSelected: (destIdx) {
+                                      if (destIdx == 0) {
+                                        _navigateTo(18);
+                                      } else if (destIdx == 1) {
+                                        _navigateTo(8);
+                                      } else if (destIdx == 2) {
+                                        _navigateTo(13);
+                                      } else {
+                                        _scaffoldKey.currentState?.openDrawer();
+                                      }
+                                    },
+                                    destinations: const [
+                                      NavigationDestination(
+                                        icon: Icon(Icons.account_balance_outlined),
+                                        selectedIcon: Icon(Icons.account_balance_rounded),
+                                        label: 'Ministry',
+                                      ),
+                                      NavigationDestination(
+                                        icon: Icon(Icons.water_drop_outlined),
+                                        selectedIcon: Icon(Icons.water_drop_rounded),
+                                        label: 'Irrigation',
+                                      ),
+                                      NavigationDestination(
+                                        icon: Icon(Icons.map_outlined),
+                                        selectedIcon: Icon(Icons.map_rounded),
+                                        label: 'Geospatial',
+                                      ),
+                                      NavigationDestination(
+                                        icon: Icon(Icons.grid_view_outlined),
+                                        selectedIcon: Icon(Icons.grid_view_rounded),
+                                        label: 'Modules',
+                                      ),
+                                    ],
+                                  )
+                                : NavigationBar(
                         selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
@@ -477,7 +523,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             label: 'Modules',
                           ),
                         ],
-                      ))),
+                      )))),
               ),
             ),
           );
@@ -1765,7 +1811,6 @@ class Sidebar extends ConsumerWidget {
           ];
         case UserRole.government:
           filteredItems = const [
-            _SidebarMenuItem(index: 0, label: 'Home', icon: LucideIcons.home),
             _SidebarMenuItem(index: 18, label: 'Ministry Command', icon: LucideIcons.building2),
             _SidebarMenuItem(index: 8, label: 'Irrigation & Dams', icon: LucideIcons.droplets),
             _SidebarMenuItem(index: 13, label: 'Geospatial Intelligence', icon: LucideIcons.map),
