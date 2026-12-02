@@ -32,7 +32,7 @@ class AskVerdiFab extends StatelessWidget {
           borderRadius: BorderRadius.circular(30),
           onTap: () {
             if (onNavigate != null) {
-              onNavigate!(VerdiScreen.chats);
+              onNavigate!(VerdiScreen.aiCopilot);
             }
           },
           child: Padding(
