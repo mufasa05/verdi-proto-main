@@ -1,55 +1,228 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart' as legacy_provider;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../state/app_state.dart';
 import '../../ai_assistant/presentation/widgets/embedded_sub_ai_view.dart';
 import '../live/models/live_ai_event.dart';
 import '../live/providers/live_ai_provider.dart';
 
-/// Dedicated Ask Verdi AI Workspace integrating the live Voice Agent
-/// (https://verdi-voice-agent.ai.studio) with VERDI's Text Copilot fallback.
-class AiCopilotPage extends StatefulWidget {
-  const AiCopilotPage({super.key});
+class _CallLogEntry {
+  final String time;
+  final String query;
+  final String duration;
+  final String status;
 
-  static const String verdiVoiceAgentUrl = 'https://verdi-voice-agent.ai.studio';
-
-  @override
-  State<AiCopilotPage> createState() => _AiCopilotPageState();
+  const _CallLogEntry({
+    required this.time,
+    required this.query,
+    required this.duration,
+    required this.status,
+  });
 }
 
-class _AiCopilotPageState extends State<AiCopilotPage> {
+/// Dedicated "Ask Verdi AI" Interface integrating https://verdi-voice-agent.ai.studio
+/// seamlessly into the Verdi console design system with zero exposed URLs or dev clutter.
+class AiCopilotPage extends ConsumerStatefulWidget {
+  const AiCopilotPage({super.key});
+
+  static const String _baseVoiceAgentUrl = 'https://verdi-voice-agent.ai.studio';
+
+  @override
+  ConsumerState<AiCopilotPage> createState() => _AiCopilotPageState();
+}
+
+class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _promptCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
-  bool _showTextCopilot = false;
+
+  late final AnimationController _waveCtrl;
+  Timer? _callTimer;
+
+  int _selectedMode = 0; // 0 = Voice Call, 1 = Text Chat
+  bool _callActive = false;
+  bool _isMuted = false;
+  int _callSeconds = 0;
   int _reloadToken = 0;
+
+  String _selectedLanguage = 'Shona (sn-ZW)';
+  String _selectedPersona = 'Visionary — Lead Agronomist';
+  Uint8List? _attachedPhotoBytes;
+  String? _attachedPhotoName;
+
+  final List<_CallLogEntry> _recentCalls = [
+    const _CallLogEntry(
+      time: 'Today, 14:32',
+      query: 'Maize prices in Masvingo',
+      duration: '2m 18s',
+      status: 'Completed',
+    ),
+  ];
 
   static const _green = Color(0xFF16A34A);
   static const _emerald = Color(0xFF059669);
   static const _dark = Color(0xFF0F172A);
   static const _muted = Color(0xFF64748B);
-  static const _bg = Color(0xFFF8FAFC);
+  static const _bg = Color(0xFFF6FAF7);
   static const _cardBorder = Color(0xFFE2E8F0);
 
-  final List<String> _quickPrompts = [
-    '🌽 Sugar Beans & Maize Prices Today',
-    '🐛 Fall Armyworm Diagnosis & Treatment',
-    '💧 Optimize Drip Irrigation Schedule',
-    '🛡️ Check EUDR Deforestation Compliance',
-    '🚚 Find Available Reefer Freight Trucks',
-    '🌧️ 7-Day Rainfall & Spraying Forecast',
+  static const List<String> _languages = [
+    'Shona (sn-ZW)',
+    'English (en-ZW)',
+    'Ndebele (nd-ZW)',
+  ];
+
+  static const List<String> _personas = [
+    'Visionary — Lead Agronomist',
+    'Mbare Market Analyst',
+    'Cold-Chain Freight Advisor',
+  ];
+
+  static const List<String> _quickFieldPrompts = [
+    'Diagnose crop stress in Zone 2',
+    'Check today\'s Mbare market prices',
+    'Irrigation schedule advice',
+    'How to control Fall Armyworm?',
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _waveCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat();
+  }
+
+  @override
   void dispose() {
+    _callTimer?.cancel();
+    _waveCtrl.dispose();
     _promptCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _launchExternalVoiceAgent() async {
-    final uri = Uri.parse(AiCopilotPage.verdiVoiceAgentUrl);
+  String _roleLabel(UserRole role) {
+    switch (role) {
+      case UserRole.farmer:
+        return 'Farmer';
+      case UserRole.transporter:
+        return 'Transporter';
+      case UserRole.buyer:
+        return 'Buyer';
+      case UserRole.consumer:
+        return 'Consumer';
+      case UserRole.expert:
+        return 'Agritex';
+      case UserRole.government:
+        return 'Ministry';
+      case UserRole.admin:
+        return 'Admin';
+    }
+  }
+
+  String _locationForRole(UserRole role) {
+    switch (role) {
+      case UserRole.farmer:
+        return 'Masvingo, Zimbabwe';
+      case UserRole.transporter:
+        return 'Beitbridge-Harare Corridor';
+      case UserRole.buyer:
+        return 'Chiredzi, Zimbabwe';
+      case UserRole.consumer:
+        return 'Harare, Zimbabwe';
+      case UserRole.expert:
+        return 'Mazowe Wards 4, 5 & 7';
+      case UserRole.government:
+        return 'Ministry HQ, Harare';
+      case UserRole.admin:
+        return 'Harare Ops Center';
+    }
+  }
+
+  String _contextualVoiceUrl(UserRole role, String location) {
+    final uri = Uri.parse(AiCopilotPage._baseVoiceAgentUrl).replace(
+      queryParameters: {
+        'role': _roleLabel(role),
+        'location': location,
+        'lang': _selectedLanguage,
+        'persona': _selectedPersona,
+      },
+    );
+    return uri.toString();
+  }
+
+  void _startVoiceCall() {
+    _callTimer?.cancel();
+    setState(() {
+      _selectedMode = 0;
+      _callActive = true;
+      _isMuted = false;
+      _callSeconds = 0;
+    });
+    _callTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _callActive) {
+        setState(() => _callSeconds++);
+      }
+    });
+  }
+
+  void _endVoiceCall({String? lastQuery}) {
+    _callTimer?.cancel();
+    final elapsed = _formatDuration(_callSeconds);
+    final now = TimeOfDay.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    setState(() {
+      _recentCalls.insert(
+        0,
+        _CallLogEntry(
+          time: 'Today, $hh:$mm',
+          query: (lastQuery != null && lastQuery.isNotEmpty)
+              ? lastQuery
+              : '$_selectedPersona ($_selectedLanguage)',
+          duration: _callSeconds > 0 ? elapsed : '0m 12s',
+          status: 'Completed',
+        ),
+      );
+      _callActive = false;
+      _isMuted = false;
+      _callSeconds = 0;
+    });
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final mins = totalSeconds ~/ 60;
+    final secs = totalSeconds % 60;
+    return '${mins}m ${secs.toString().padLeft(2, '0')}s';
+  }
+
+  Future<void> _launchFullscreen(UserRole role, String location) async {
+    final uri = Uri.parse(_contextualVoiceUrl(role, location));
     await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _pickFieldPhoto() async {
+    final picker = ImagePicker();
+    final XFile? picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 75,
+    );
+    if (picked != null && mounted) {
+      final bytes = await picked.readAsBytes();
+      setState(() {
+        _attachedPhotoBytes = bytes;
+        _attachedPhotoName = picked.name;
+      });
+    }
   }
 
   void _scrollToBottom() {
@@ -57,7 +230,7 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
           _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 280),
           curve: Curves.easeOut,
         );
       }
@@ -65,401 +238,427 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
   }
 
   void _submitPrompt(String prompt) {
-    final t = prompt.trim();
-    if (t.isEmpty) return;
+    final raw = prompt.trim();
+    if (raw.isEmpty && _attachedPhotoBytes == null) return;
+    final fullPrompt = _attachedPhotoName != null
+        ? '[Crop Photo Attached: $_attachedPhotoName] ${raw.isEmpty ? "Please diagnose crop health in this photo." : raw}'
+        : raw;
 
-    final provider = Provider.of<LiveAiProvider>(context, listen: false);
+    final provider = legacy_provider.Provider.of<LiveAiProvider>(context, listen: false);
     final convId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
     _promptCtrl.clear();
+    setState(() {
+      _attachedPhotoBytes = null;
+      _attachedPhotoName = null;
+    });
 
-    provider.sendPrompt(t, convId);
+    provider.sendPrompt(fullPrompt, convId);
     _scrollToBottom();
   }
 
   @override
   Widget build(BuildContext context) {
-    final liveAiState = Provider.of<LiveAiProvider>(context);
-    final isMobile = MediaQuery.of(context).size.width < 720;
+    final appState = ref.watch(appStateProvider);
+    final liveAiState = legacy_provider.Provider.of<LiveAiProvider>(context);
+    final size = MediaQuery.of(context).size;
+    final isDesktop = size.width >= 960;
+    final isMobile = size.width < 700;
 
     if (liveAiState.streamingReply) {
       _scrollToBottom();
     }
 
+    final double workspaceHeight = (size.height - (isMobile ? 132 : 116)).clamp(540.0, 920.0);
+
     return Scaffold(
       backgroundColor: _bg,
-      body: Column(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFF6FAF7), Color(0xFFECFDF3), Color(0xFFF8FAFC)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final location = _locationForRole(appState.role);
+            final useFixedDesktopStage = isDesktop && constraints.maxHeight >= 660;
+            final content = Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isMobile ? 12 : 24,
+                vertical: isMobile ? 10 : 12,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildScenicHeroBanner(isMobile, appState.role, location),
+                  const SizedBox(height: 12),
+                  if (useFixedDesktopStage)
+                    Expanded(
+                      child: _buildMainAssistantCard(
+                        isDesktop: true,
+                        isMobile: false,
+                        role: appState.role,
+                        location: location,
+                        liveAiState: liveAiState,
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: workspaceHeight,
+                      child: _buildMainAssistantCard(
+                        isDesktop: isDesktop,
+                        isMobile: isMobile,
+                        role: appState.role,
+                        location: location,
+                        liveAiState: liveAiState,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _buildRecentCallsCard(isMobile),
+                ],
+              ),
+            );
+
+            if (useFixedDesktopStage) {
+              return SizedBox(
+                height: constraints.maxHeight,
+                child: content,
+              );
+            }
+            return SingleChildScrollView(child: content);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScenicHeroBanner(bool isMobile, UserRole role, String location) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD1FAE5)),
+        boxShadow: [
+          BoxShadow(
+            color: _green.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Stack(
         children: [
-          // Unified Clean Header Bar matching VERDI Console Design System
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(
-              horizontal: isMobile ? 14 : 24,
-              vertical: 12,
-            ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: _cardBorder)),
-            ),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+          Positioned.fill(
+            child: Row(
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [_green, _emerald],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _green.withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Ask Verdi AI',
-                              style: GoogleFonts.inter(
-                                fontSize: isMobile ? 16 : 18,
-                                fontWeight: FontWeight.w800,
-                                color: _dark,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: _green.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: _green.withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: const BoxDecoration(color: _green, shape: BoxShape.circle),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    _showTextCopilot ? 'Text Copilot' : 'Voice Studio Live',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: _green,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          'Verdi Voice Agent • Real-time agronomy, market & logistics intelligence',
-                          style: GoogleFonts.inter(fontSize: 11.5, color: _muted),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    // Mode Toggle: Embedded Voice Studio vs Built-In Text Copilot
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: _cardBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _modeChip(
-                            label: 'Voice Agent',
-                            icon: Icons.mic_rounded,
-                            selected: !_showTextCopilot,
-                            onTap: () => setState(() => _showTextCopilot = false),
-                          ),
-                          _modeChip(
-                            label: 'Text Copilot',
-                            icon: Icons.chat_bubble_outline_rounded,
-                            selected: _showTextCopilot,
-                            onTap: () => setState(() => _showTextCopilot = true),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!_showTextCopilot)
-                      OutlinedButton.icon(
-                        onPressed: () => setState(() => _reloadToken++),
-                        icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label: const Text('Reload'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _dark,
-                          side: const BorderSide(color: _cardBorder),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                    ElevatedButton.icon(
-                      onPressed: _launchExternalVoiceAgent,
-                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                      label: Text(isMobile ? 'Open' : 'Open Fullscreen'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _green,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                  ],
+                const Expanded(flex: 3, child: SizedBox()),
+                Expanded(
+                  flex: 4,
+                  child: Image.asset(
+                    'assets/images/verdi_hero_field.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(color: const Color(0xFFDCFCE7)),
+                  ),
                 ),
               ],
             ),
           ),
-
-          if (!_showTextCopilot) ...[
-            // Embedded Voice Agent Studio Workspace
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.all(isMobile ? 10 : 18),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFBBF7D0)),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    const Color(0xFFF0FDF4),
+                    const Color(0xFFF0FDF4).withValues(alpha: 0.96),
+                    const Color(0xFFF0FDF4).withValues(alpha: 0.65),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.42, 0.68, 1.0],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isMobile ? 14 : 22,
+              vertical: isMobile ? 12 : 14,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: const Icon(Icons.eco_rounded, color: _green, size: 28),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ask Verdi AI',
+                        style: GoogleFonts.inter(
+                          fontSize: isMobile ? 20 : 25,
+                          fontWeight: FontWeight.w900,
+                          color: _dark,
+                          letterSpacing: -0.5,
+                          height: 1.1,
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.mic_none_rounded, size: 17, color: _green),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Live session: ${AiCopilotPage.verdiVoiceAgentUrl} — Allow microphone permission to speak directly with Verdi AI.',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF15803D),
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Your voice agent for farming, markets and more.',
+                        style: GoogleFonts.inter(
+                          fontSize: isMobile ? 12 : 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: const [
+                          _HeroFeatureBadge(label: 'Real-time advice'),
+                          _HeroFeatureBadge(label: 'Market updates'),
+                          _HeroFeatureBadge(label: 'Farming tips'),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: Container(
-                        width: double.infinity,
+                    ],
+                  ),
+                ),
+                if (!isMobile) ...[
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _cardBorder),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
+                          color: Colors.white.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.spa_rounded, size: 15, color: _green),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Smart Farming. Prosperous Farmers.',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _dark,
+                              ),
                             ),
                           ],
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: EmbeddedSubAiView(
-                          url: AiCopilotPage.verdiVoiceAgentUrl,
-                          reloadToken: _reloadToken,
-                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ] else ...[
-            // Quick Prompts Carousel Bar (Built-in Text Copilot)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(bottom: BorderSide(color: _cardBorder)),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: _quickPrompts.map((p) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ActionChip(
-                        elevation: 0,
-                        label: Text(p, style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: _dark)),
-                        backgroundColor: _bg,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: const BorderSide(color: _cardBorder),
-                        ),
-                        onPressed: () => _submitPrompt(p),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _compactHeaderAction(
+                            icon: Icons.refresh_rounded,
+                            label: 'Reload',
+                            onTap: () => setState(() => _reloadToken++),
+                          ),
+                          const SizedBox(width: 8),
+                          _compactHeaderAction(
+                            icon: Icons.open_in_new_rounded,
+                            label: 'Fullscreen',
+                            onTap: () => _launchFullscreen(role, location),
+                          ),
+                        ],
                       ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            // Main Chat / Stream View
-            Expanded(
-              child: ListView(
-                controller: _scrollCtrl,
-                padding: const EdgeInsets.all(16),
-                children: [
-                  // Welcome Hero Card
-                  if (liveAiState.liveSummaries.isEmpty && !liveAiState.streamingReply) _buildWelcomeHeroCard(),
-
-                  // Live Platform Events Feed (if any)
-                  if (liveAiState.events.isNotEmpty) ...[
-                    Text('⚡ Live Platform Feed', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _muted)),
-                    const SizedBox(height: 8),
-                    ...liveAiState.events.take(3).map((evt) => _buildEventTile(evt)),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Streamed Response Cards
-                  ...liveAiState.liveSummaries.reversed.map((summary) => _buildSummaryBubble(summary)),
-
-                  // Current Streaming Active Token Card
-                  if (liveAiState.streamingReply) _buildActiveStreamingBubble(liveAiState.currentReply, liveAiState.latestPrompt),
-
-                  // Error Notification Banner
-                  if (liveAiState.errorMessage != null) _buildErrorMessageCard(liveAiState.errorMessage!),
-                ],
-              ),
-            ),
-
-            // Stream Status Indicator
-            if (liveAiState.streamingReply)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                color: Colors.white,
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _green),
-                    ),
-                    const SizedBox(width: 12),
-                    Text('Verdi AI is streaming tokens live from Groq backend...', style: GoogleFonts.inter(fontSize: 11.5, color: _emerald, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
-
-            // Bottom Prompt Input Bar
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: _cardBorder)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _promptCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Ask Verdi AI about crop health, market prices, EUDR...',
-                        hintStyle: GoogleFonts.inter(fontSize: 13, color: _muted),
-                        filled: true,
-                        fillColor: _bg,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                      ),
-                      onSubmitted: (v) => _submitPrompt(v),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [_green, _emerald]),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: _green.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3)),
-                      ],
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-                      onPressed: () => _submitPrompt(_promptCtrl.text),
-                    ),
+                    ],
                   ),
                 ],
-              ),
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _modeChip({
-    required String label,
+  Widget _compactHeaderAction({
     required IconData icon,
-    required bool selected,
+    required String label,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: Colors.white.withValues(alpha: 0.92),
       borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: _dark),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _dark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainAssistantCard({
+    required bool isDesktop,
+    required bool isMobile,
+    required UserRole role,
+    required String location,
+    required LiveAiProvider liveAiState,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          // Centered Top Tab Bar (Voice Call | Text Chat) + Compact Action Icons
+          Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: _cardBorder)),
+            ),
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 18),
+            child: Row(
+              children: [
+                if (!isMobile) const Spacer(),
+                _buildModeTab(
+                  index: 0,
+                  icon: Icons.mic_rounded,
+                  label: 'Voice Call',
+                ),
+                _buildModeTab(
+                  index: 1,
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Text Chat',
+                ),
+                if (!isMobile)
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: _green.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(color: _green, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${_roleLabel(role)} • $location',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else ...[
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Reload AI Session',
+                    icon: const Icon(Icons.refresh_rounded, size: 19, color: _muted),
+                    onPressed: () => setState(() => _reloadToken++),
                   ),
-                ]
-              : null,
+                  IconButton(
+                    tooltip: 'Open Fullscreen',
+                    icon: const Icon(Icons.open_in_new_rounded, size: 19, color: _green),
+                    onPressed: () => _launchFullscreen(role, location),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: _selectedMode == 0
+                ? _buildVoiceCallWorkspace(isDesktop, isMobile, role, location, liveAiState)
+                : _buildTextCopilotBody(liveAiState),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeTab({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = _selectedMode == index;
+    return InkWell(
+      onTap: () => setState(() => _selectedMode = index),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? _green : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: selected ? _green : _muted),
-            const SizedBox(width: 6),
+            Icon(icon, size: 17, color: selected ? _green : _muted),
+            const SizedBox(width: 7),
             Text(
               label,
               style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? _dark : _muted,
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? _green : _muted,
               ),
             ),
           ],
@@ -468,42 +667,820 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
     );
   }
 
-  Widget _buildWelcomeHeroCard() {
+  Widget _buildVoiceCallWorkspace(
+    bool isDesktop,
+    bool isMobile,
+    UserRole role,
+    String location,
+    LiveAiProvider liveAiState,
+  ) {
+    final voiceStage = _buildVoiceStageColumn(isMobile, role, location);
+    final liveContext = _buildLiveContextColumn(isMobile, liveAiState);
+
+    if (isDesktop) {
+      return Row(
+        children: [
+          Expanded(flex: 6, child: voiceStage),
+          const VerticalDivider(width: 1, color: _cardBorder),
+          Expanded(flex: 4, child: liveContext),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(flex: 6, child: voiceStage),
+        const Divider(height: 1, color: _cardBorder),
+        Expanded(flex: 4, child: liveContext),
+      ],
+    );
+  }
+
+  Widget _buildVoiceStageColumn(bool isMobile, UserRole role, String location) {
+    final contextualUrl = _contextualVoiceUrl(role, location);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          colors: [Color(0xFFECFDF5), Colors.white],
+          center: Alignment.center,
+          radius: 0.9,
+        ),
+      ),
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      child: Column(
+        children: [
+          // Top Controls Bar (Language + Persona + Call Controls when active)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _compactSelectorPill(
+                icon: Icons.mic_none_rounded,
+                prefix: 'Mic:',
+                value: _selectedLanguage,
+                options: _languages,
+                onChanged: (v) => setState(() => _selectedLanguage = v),
+              ),
+              _compactSelectorPill(
+                icon: Icons.psychology_outlined,
+                prefix: '',
+                value: _selectedPersona,
+                options: _personas,
+                onChanged: (v) => setState(() => _selectedPersona = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Center Stage: Ready Waveform Orb OR Live Embedded Voice Studio
+          Expanded(
+            child: _callActive
+                ? Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF22C55E),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Live Call • ${_formatDuration(_callSeconds)}',
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Spacer(),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(() => _isMuted = !_isMuted),
+                              icon: Icon(
+                                _isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                                size: 15,
+                              ),
+                              label: Text(_isMuted ? 'Unmute' : 'Mute'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _isMuted ? Colors.amber : Colors.white,
+                                side: BorderSide(
+                                  color: _isMuted ? Colors.amber : Colors.white30,
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                minimumSize: Size.zero,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: _endVoiceCall,
+                              icon: const Icon(Icons.call_end_rounded, size: 15),
+                              label: const Text('End Call'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFDC2626),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                minimumSize: Size.zero,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: _cardBorder),
+                            ),
+                            child: EmbeddedSubAiView(
+                              url: contextualUrl,
+                              reloadToken: _reloadToken,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Waveform + Glowing AI Bot Orb matching mockup
+                        AnimatedBuilder(
+                          animation: _waveCtrl,
+                          builder: (context, _) {
+                            return SizedBox(
+                              height: isMobile ? 96 : 114,
+                              width: isMobile ? 280 : 380,
+                              child: CustomPaint(
+                                painter: _VoiceWaveformPainter(progress: _waveCtrl.value),
+                                child: Center(
+                                  child: Container(
+                                    width: isMobile ? 76 : 88,
+                                    height: isMobile ? 76 : 88,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFFBBF7D0), Color(0xFFDCFCE7)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _green.withValues(alpha: 0.25),
+                                          blurRadius: 18,
+                                          spreadRadius: 2,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Center(
+                                      child: Container(
+                                        width: isMobile ? 54 : 62,
+                                        height: isMobile ? 54 : 62,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.smart_toy_rounded,
+                                          color: Color(0xFF0F172A),
+                                          size: 32,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Ready for a Voice Call',
+                          style: GoogleFonts.inter(
+                            fontSize: isMobile ? 18 : 21,
+                            fontWeight: FontWeight.w800,
+                            color: _dark,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tap the button below to start speaking with Verdi AI',
+                          style: GoogleFonts.inter(
+                            fontSize: isMobile ? 12 : 13,
+                            color: _muted,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF22C55E), Color(0xFF15803D)]),
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _green.withValues(alpha: 0.35),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton.icon(
+                                onPressed: _startVoiceCall,
+                                icon: const Icon(Icons.call_rounded, size: 18),
+                                label: Text(
+                                  'Start Voice Call',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: Colors.white,
+                                  shadowColor: Colors.transparent,
+                                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Tooltip(
+                              message: 'Switch to Text Chat',
+                              child: InkWell(
+                                onTap: () => setState(() => _selectedMode = 1),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: _cardBorder),
+                                  ),
+                                  child: const Icon(
+                                    Icons.keyboard_alt_outlined,
+                                    size: 19,
+                                    color: _muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+
+          if (!_callActive) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () {
+                setState(() => _selectedMode = 1);
+                _submitPrompt('Maize prices this week and Fall Armyworm control tips');
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFDCFCE7)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.lightbulb_outline_rounded, size: 16, color: _green),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: RichText(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF334155)),
+                          children: const [
+                            TextSpan(text: 'Try asking: '),
+                            TextSpan(
+                              text: '"Maize prices this week" or "How to control Fall Armyworm?"',
+                              style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _compactSelectorPill({
+    required IconData icon,
+    required String prefix,
+    required String value,
+    required List<String> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    return PopupMenuButton<String>(
+      onSelected: onChanged,
+      offset: const Offset(0, 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      itemBuilder: (ctx) => options
+          .map(
+            (opt) => PopupMenuItem<String>(
+              value: opt,
+              child: Row(
+                children: [
+                  Icon(
+                    opt == value ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    size: 16,
+                    color: opt == value ? _green : _muted,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(opt, style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: _cardBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: _green),
+            const SizedBox(width: 5),
+            Text(
+              prefix.isNotEmpty ? '$prefix $value' : value,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: _dark,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: _muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveContextColumn(bool isMobile, LiveAiProvider liveAiState) {
+    final hasTranscript = liveAiState.liveSummaries.isNotEmpty || liveAiState.streamingReply;
+
+    return Container(
+      color: const Color(0xFFFAFAFA),
+      padding: EdgeInsets.all(isMobile ? 10 : 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.subtitles_outlined, size: 16, color: _green),
+              const SizedBox(width: 6),
+              Text(
+                hasTranscript ? 'Live Transcript & Context' : 'Quick Field Prompts',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: _dark,
+                ),
+              ),
+              const Spacer(),
+              if (liveAiState.streamingReply)
+                Text(
+                  'Responding...',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _green,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: !hasTranscript
+                ? ListView(
+                    children: [
+                      ..._quickFieldPrompts.map(
+                        (prompt) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: InkWell(
+                            onTap: () => _submitPrompt(prompt),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _cardBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.auto_awesome, size: 15, color: _green),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      prompt,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: _dark,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: _muted),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (liveAiState.events.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        ...liveAiState.events.take(2).map(_buildEventTile),
+                      ],
+                    ],
+                  )
+                : ListView(
+                    controller: _scrollCtrl,
+                    children: [
+                      ...liveAiState.liveSummaries.reversed.map(_buildSummaryBubble),
+                      if (liveAiState.streamingReply)
+                        _buildActiveStreamingBubble(
+                          liveAiState.currentReply,
+                          liveAiState.latestPrompt,
+                        ),
+                      if (liveAiState.errorMessage != null)
+                        _buildErrorMessageCard(liveAiState.errorMessage!),
+                    ],
+                  ),
+          ),
+          if (_attachedPhotoBytes != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.memory(
+                      _attachedPhotoBytes!,
+                      width: 28,
+                      height: 28,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _attachedPhotoName ?? 'Crop photo ready',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: _dark),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                    onPressed: () => setState(() {
+                      _attachedPhotoBytes = null;
+                      _attachedPhotoName = null;
+                    }),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          _buildPromptComposerRow(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPromptComposerRow() {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Upload crop or field photo',
+          onPressed: _pickFieldPhoto,
+          icon: const Icon(Icons.add_photo_alternate_outlined, color: _green, size: 20),
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: _cardBorder),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: TextField(
+            controller: _promptCtrl,
+            decoration: InputDecoration(
+              hintText: 'Ask or send a note mid-call...',
+              hintStyle: GoogleFonts.inter(fontSize: 12.5, color: _muted),
+              filled: true,
+              fillColor: Colors.white,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: _cardBorder),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: _green, width: 1.4),
+              ),
+            ),
+            onSubmitted: _submitPrompt,
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          onPressed: () => _submitPrompt(_promptCtrl.text),
+          icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+          style: IconButton.styleFrom(
+            backgroundColor: _green,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTextCopilotBody(LiveAiProvider liveAiState) {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: _cardBorder)),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _quickFieldPrompts.map((p) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    elevation: 0,
+                    label: Text(p, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _dark)),
+                    backgroundColor: const Color(0xFFF8FAFC),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: _cardBorder),
+                    ),
+                    onPressed: () => _submitPrompt(p),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            controller: _scrollCtrl,
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (liveAiState.liveSummaries.isEmpty && !liveAiState.streamingReply)
+                _buildWelcomeHeroCard(),
+              if (liveAiState.events.isNotEmpty) ...[
+                Text('Live Field Activity', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _muted)),
+                const SizedBox(height: 8),
+                ...liveAiState.events.take(3).map(_buildEventTile),
+                const SizedBox(height: 16),
+              ],
+              ...liveAiState.liveSummaries.reversed.map(_buildSummaryBubble),
+              if (liveAiState.streamingReply)
+                _buildActiveStreamingBubble(liveAiState.currentReply, liveAiState.latestPrompt),
+              if (liveAiState.errorMessage != null)
+                _buildErrorMessageCard(liveAiState.errorMessage!),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: _cardBorder)),
+          ),
+          child: _buildPromptComposerRow(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecentCallsCard(bool isMobile) {
+    final latest = _recentCalls.first;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 18,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _cardBorder),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: _green.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.auto_awesome, color: _green, size: 24),
+              const Icon(Icons.history_rounded, color: _green, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Recent Calls',
+                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: _dark),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Sovereign AI Copilot Online', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _dark)),
-                  Text('Connected to Live Groq Llama 3.3 70B Engine', style: GoogleFonts.inter(fontSize: 11.5, color: _emerald, fontWeight: FontWeight.w600)),
-                ],
+              const Spacer(),
+              TextButton.icon(
+                onPressed: _showAllCallsDialog,
+                icon: const Text('View All'),
+                label: const Icon(Icons.arrow_forward_rounded, size: 15),
+                style: TextButton.styleFrom(
+                  foregroundColor: _green,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            'Ask me anything about crop cultivation (Maize, Sugar Beans, Avocados, Tomatoes, Tea), disease diagnostics, real-time market prices, EUDR deforestation compliance, or reefer transport logistics.',
-            style: GoogleFonts.inter(fontSize: 13, color: _muted, height: 1.45),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.schedule_rounded, size: 15, color: _muted),
+              const SizedBox(width: 6),
+              Text(
+                latest.time,
+                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: _dark),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Text(
+                  latest.query,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: _dark),
+                ),
+              ),
+              if (!isMobile) ...[
+                const SizedBox(width: 12),
+                Icon(Icons.timer_outlined, size: 14, color: _muted),
+                const SizedBox(width: 4),
+                Text(
+                  latest.duration,
+                  style: GoogleFonts.inter(fontSize: 12, color: _muted, fontWeight: FontWeight.w500),
+                ),
+              ],
+              const SizedBox(width: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check_circle_rounded, size: 12, color: _green),
+                    const SizedBox(width: 4),
+                    Text(
+                      latest.status,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF15803D),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllCallsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Recent Voice Calls', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 17)),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: _recentCalls
+                .map(
+                  (c) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFDCFCE7),
+                      child: Icon(Icons.call_rounded, size: 17, color: _green),
+                    ),
+                    title: Text(c.query, style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13)),
+                    subtitle: Text('${c.time} • ${c.duration}', style: GoogleFonts.inter(fontSize: 11.5, color: _muted)),
+                    trailing: Text(
+                      c.status,
+                      style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700, color: _green),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWelcomeHeroCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.auto_awesome, color: _green, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ask Verdi AI Text Copilot',
+                  style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: _dark),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Ask about crop pests, irrigation timing, regional commodity prices, or cold-chain transport.',
+                  style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF334155)),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -515,42 +1492,29 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (prompt.isNotEmpty) _buildUserBubble(prompt),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
-              backgroundColor: _green.withOpacity(0.15),
-              radius: 16,
-              child: const Icon(Icons.psychology_rounded, color: _green, size: 18),
+              backgroundColor: _green.withValues(alpha: 0.15),
+              radius: 15,
+              child: const Icon(Icons.psychology_rounded, color: _green, size: 17),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(16),
-                  ),
-                  border: Border.all(color: _green.withOpacity(0.3)),
-                  boxShadow: [
-                    BoxShadow(color: _green.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 3)),
-                  ],
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _green.withValues(alpha: 0.35)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text('Verdi AI Agronomist', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
-                        const Spacer(),
-                        Text('Streaming...', style: GoogleFonts.inter(fontSize: 10, color: _emerald, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
+                    Text('Verdi AI', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
+                    const SizedBox(height: 6),
                     _buildMarkdownFormattedBody(text),
                   ],
                 ),
@@ -558,43 +1522,36 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
       ],
     );
   }
 
   Widget _buildSummaryBubble(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
-            backgroundColor: _green.withOpacity(0.15),
-            radius: 16,
-            child: const Icon(Icons.psychology_rounded, color: _green, size: 18),
+            backgroundColor: _green.withValues(alpha: 0.15),
+            radius: 15,
+            child: const Icon(Icons.psychology_rounded, color: _green, size: 17),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16),
-                ),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: _cardBorder),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 2)),
-                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Verdi AI Response', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _buildMarkdownFormattedBody(text),
                 ],
               ),
@@ -607,48 +1564,42 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
 
   Widget _buildMarkdownFormattedBody(String markdownText) {
     if (markdownText.trim().isEmpty) {
-      return Text('Generating response...', style: GoogleFonts.inter(fontSize: 13.5, color: _dark, height: 1.45));
+      return Text('Listening & generating advice...', style: GoogleFonts.inter(fontSize: 13, color: _dark, height: 1.45));
     }
 
     final lines = markdownText.split('\n');
     final List<Widget> widgets = [];
 
-    for (var rawLine in lines) {
+    for (final rawLine in lines) {
       final line = rawLine.trim();
       if (line.isEmpty) {
         widgets.add(const SizedBox(height: 4));
         continue;
       }
 
-      // Headers (### Header)
       if (line.startsWith('#')) {
         final cleanHeader = line.replaceAll(RegExp(r'^#+\s*'), '');
         widgets.add(
           Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 6),
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
             child: Text(
               cleanHeader,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: _green,
-              ),
+              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _green),
             ),
           ),
         );
         continue;
       }
 
-      // Bullet / Numbered Points
       if (line.startsWith('• ') || line.startsWith('- ') || RegExp(r'^\d+\.\s').hasMatch(line)) {
         final cleanText = line.replaceFirst(RegExp(r'^(•|-|\d+\.)\s*'), '');
         widgets.add(
           Padding(
-            padding: const EdgeInsets.only(bottom: 6, left: 4),
+            padding: const EdgeInsets.only(bottom: 4, left: 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, color: _green, fontSize: 14)),
+                const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, color: _green, fontSize: 13)),
                 Expanded(child: _parseFormattedRichText(cleanText)),
               ],
             ),
@@ -657,19 +1608,15 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
         continue;
       }
 
-      // Standard Paragraph line
       widgets.add(
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 4),
           child: _parseFormattedRichText(line),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: widgets,
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
   }
 
   Widget _parseFormattedRichText(String text) {
@@ -707,38 +1654,26 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
     return SelectableText.rich(
       TextSpan(
         children: spans,
-        style: GoogleFonts.inter(fontSize: 13.5, color: _dark, height: 1.45),
+        style: GoogleFonts.inter(fontSize: 12.5, color: _dark, height: 1.45),
       ),
     );
   }
 
   Widget _buildUserBubble(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Container(
-            constraints: const BoxConstraints(maxWidth: 480),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [_green, _emerald]),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomLeft: Radius.circular(16),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [_green, _emerald]),
+                borderRadius: BorderRadius.circular(14),
               ),
-              boxShadow: [
-                BoxShadow(color: _green.withOpacity(0.2), blurRadius: 6, offset: const Offset(0, 2)),
-              ],
+              child: Text(text, style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white)),
             ),
-            child: Text(text, style: GoogleFonts.inter(fontSize: 13.5, color: Colors.white, height: 1.4)),
-          ),
-          const SizedBox(width: 8),
-          CircleAvatar(
-            backgroundColor: Colors.blue.withOpacity(0.15),
-            radius: 14,
-            child: const Icon(Icons.person, color: Colors.blue, size: 16),
           ),
         ],
       ),
@@ -759,11 +1694,14 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
           Icon(
             event.type == LiveAiEventType.alert ? Icons.warning_amber_rounded : Icons.info_outline,
             color: event.severity == LiveAiEventSeverity.high ? Colors.orange : Colors.blue,
-            size: 18,
+            size: 17,
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text('${event.sourceModule.toUpperCase()}: ${event.title}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _dark)),
+            child: Text(
+              '${event.sourceModule.toUpperCase()}: ${event.title}',
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _dark),
+            ),
           ),
         ],
       ),
@@ -772,8 +1710,8 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
 
   Widget _buildErrorMessageCard(String error) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.amber.shade50,
         borderRadius: BorderRadius.circular(10),
@@ -782,4 +1720,66 @@ class _AiCopilotPageState extends State<AiCopilotPage> {
       child: Text(error, style: GoogleFonts.inter(fontSize: 12, color: Colors.amber.shade900)),
     );
   }
+}
+
+class _HeroFeatureBadge extends StatelessWidget {
+  final String label;
+  const _HeroFeatureBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF16A34A)),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF334155),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VoiceWaveformPainter extends CustomPainter {
+  final double progress;
+
+  const _VoiceWaveformPainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerY = size.height / 2;
+    const barCount = 28;
+    final barSpacing = size.width / barCount;
+    final paint = Paint()
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+
+    for (int i = 0; i < barCount; i++) {
+      final distFromCenter = (i - (barCount - 1) / 2).abs() / ((barCount - 1) / 2);
+      // Leave clean center gap behind circular orb
+      if (distFromCenter < 0.25) continue;
+
+      final fade = (1.0 - ((distFromCenter - 0.25) / 0.75)).clamp(0.15, 1.0);
+      final wave = 0.45 + 0.55 * (((i * 0.65 + progress * 6.28318).abs() % 3.14159) / 3.14159);
+      final barHeight = (size.height * 0.56) * fade * wave;
+
+      paint.color = const Color(0xFF22C55E).withValues(alpha: 0.28 + 0.42 * fade);
+      final x = i * barSpacing + barSpacing / 2;
+      canvas.drawLine(
+        Offset(x, centerY - barHeight / 2),
+        Offset(x, centerY + barHeight / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _VoiceWaveformPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
