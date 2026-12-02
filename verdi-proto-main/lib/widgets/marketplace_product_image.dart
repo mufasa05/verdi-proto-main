@@ -17,7 +17,8 @@ String resolveMarketplaceImageUrl(
     return trimmed;
   }
 
-  // Remap known dead Unsplash photo IDs (even from cached local storage or DB)
+  // Remap known photo IDs & crop listings to crisp local bundled assets
+  // so Flutter Web CanvasKit renders them instantaneously with zero CORS/network failures.
   if (trimmed.contains('photo-1592417817098')) {
     if ((productName ?? '').toLowerCase().contains('fungicide') ||
         (category ?? '').toLowerCase() == 'more') {
@@ -25,15 +26,32 @@ String resolveMarketplaceImageUrl(
     }
     return 'assets/images/tomato.jpg';
   }
-  if (trimmed.contains('photo-1618512496248')) {
-    return 'assets/images/onion.jpg';
+  if (trimmed.contains('photo-1551754655')) return 'assets/images/maize.jpg';
+  if (trimmed.contains('photo-1518977676601')) return 'assets/images/potatoes.jpg';
+  if (trimmed.contains('photo-1618512496248')) return 'assets/images/onion.jpg';
+  if (trimmed.contains('photo-1567375698348')) return 'assets/images/green_beans.jpg';
+  if (trimmed.contains('photo-1598170845058-12ef4a457939') ||
+      trimmed.contains('photo-1594282486552')) {
+    return 'assets/images/cabbage.jpg';
   }
-  if (trimmed.contains('photo-1598170845058-12ef4a457939')) {
-    return 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80';
+  if (trimmed.contains('photo-1523049673857')) return 'assets/images/avocados.jpg';
+  if (trimmed.contains('photo-1611080626919')) return 'assets/images/oranges.jpg';
+  if (trimmed.contains('photo-1447175008436') ||
+      trimmed.contains('photo-1598170845058-32b9d6a5da37')) {
+    return 'assets/images/carrots.jpg';
   }
-  if (trimmed.contains('photo-1447175008436')) {
-    return 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?fm=jpg&fit=crop&w=900&q=80';
+  if (trimmed.contains('photo-1596040033229')) return 'assets/images/sweet_potatoes.jpg';
+  if (trimmed.contains('photo-1587049352846')) return 'assets/images/watermelon.jpg';
+  if (trimmed.contains('photo-1599599810694')) return 'assets/images/soybeans.jpg';
+  if (trimmed.contains('photo-1574323347407')) return 'assets/images/wheat.jpg';
+  if (trimmed.contains('photo-1540148426945')) return 'assets/images/garlic.jpg';
+  if (trimmed.contains('photo-1563565375')) return 'assets/images/green_peppers.jpg';
+  if (trimmed.contains('photo-1567427017947')) return 'assets/images/groundnuts.jpg';
+  if (trimmed.contains('photo-1569288052389') ||
+      trimmed.contains('photo-1582722872445')) {
+    return 'assets/images/eggs.jpg';
   }
+  if (trimmed.contains('photo-1571771894821')) return 'assets/images/bananas.jpg';
   if (trimmed.contains('photo-1581092335397')) {
     return 'assets/images/tractor.jpg';
   }

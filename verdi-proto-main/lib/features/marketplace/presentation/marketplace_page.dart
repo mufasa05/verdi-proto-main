@@ -80,7 +80,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '3.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/maize.jpg',
     ),
     MarketplaceProduct(
       name: 'Potatoes',
@@ -91,7 +91,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '500 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/potatoes.jpg',
     ),
     MarketplaceProduct(
       name: 'Onions',
@@ -113,7 +113,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '12 km',
-      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/green_beans.jpg',
     ),
     MarketplaceProduct(
       name: 'Cabbage',
@@ -124,7 +124,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '400 kg available',
       distance: '13 km',
-      imageUrl: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/cabbage.jpg',
     ),
     MarketplaceProduct(
       name: 'Avocados',
@@ -135,7 +135,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '200 kg available',
       distance: '20 km',
-      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/avocados.jpg',
     ),
     MarketplaceProduct(
       name: 'Oranges',
@@ -146,7 +146,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '22 km',
-      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/oranges.jpg',
     ),
     MarketplaceProduct(
       name: 'Carrots',
@@ -157,7 +157,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Harare',
       quantity: '1,500 kg available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/carrots.jpg',
     ),
     MarketplaceProduct(
       name: 'Sweet Potatoes',
@@ -168,7 +168,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Bindura',
       quantity: '800 kg available',
       distance: '25 km',
-      imageUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/sweet_potatoes.jpg',
     ),
     MarketplaceProduct(
       name: 'Watermelon',
@@ -179,7 +179,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '600 units available',
       distance: '28 km',
-      imageUrl: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/watermelon.jpg',
     ),
     MarketplaceProduct(
       name: 'Soybeans',
@@ -190,7 +190,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Mazowe',
       quantity: '5,000 kg available',
       distance: '30 km',
-      imageUrl: 'https://images.unsplash.com/photo-1599599810694-b5b37304c041?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/soybeans.jpg',
     ),
     MarketplaceProduct(
       name: 'Wheat Grain',
@@ -201,7 +201,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Gweru',
       quantity: '10,000 kg available',
       distance: '35 km',
-      imageUrl: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/wheat.jpg',
     ),
     MarketplaceProduct(
       name: 'Garlic',
@@ -212,7 +212,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Mutare',
       quantity: '250 kg available',
       distance: '40 km',
-      imageUrl: 'https://images.unsplash.com/photo-1540148426945-6cf22a6b2383?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/garlic.jpg',
     ),
     MarketplaceProduct(
       name: 'Green Peppers',
@@ -223,7 +223,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Chiredzi',
       quantity: '450 kg available',
       distance: '14 km',
-      imageUrl: 'https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/green_peppers.jpg',
     ),
     MarketplaceProduct(
       name: 'Groundnuts',
@@ -234,7 +234,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
       location: 'Masvingo',
       quantity: '1,200 kg available',
       distance: '32 km',
-      imageUrl: 'https://images.unsplash.com/photo-1567427017947-545c5f8d16ad?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/groundnuts.jpg',
     ),
     MarketplaceProduct(
       name: 'Hybrid Seed Maize SC719',
@@ -2015,7 +2015,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                                            crossAxisCount: crossAxisCount,
                                            crossAxisSpacing: isMobile ? 10 : 16,
                                            mainAxisSpacing: isMobile ? 12 : 16,
-                                           mainAxisExtent: isMobile ? 270 : 294,
+                                           mainAxisExtent: isMobile ? 276 : 304,
                                          ),
                                          delegate: SliverChildBuilderDelegate(
                                            (context, index) {
@@ -2136,7 +2136,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
     double cartTotal,
   ) {
     final checkoutLabel = cartCount > 0
-        ? 'Checkout (\$${cartTotal.toStringAsFixed(2)})'
+        ? 'Checkout \$${cartTotal.toStringAsFixed(2)}'
         : 'Checkout';
 
     if (!isDesktopHeader) {
@@ -2148,30 +2148,11 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: _showSellProductDialog,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: dark,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFD4D4D8)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  child: Text(
-                    'Sell Produce',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _openCart,
-                  icon: const Icon(Icons.shopping_cart_outlined, size: 15),
+                  onPressed: _showSellProductDialog,
+                  icon: const Icon(Icons.storefront_outlined, size: 15),
                   label: Text(
-                    'Cart ($cartCount)',
+                    'Sell Produce',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12.5),
@@ -2180,6 +2161,26 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                     foregroundColor: green,
                     backgroundColor: Colors.white,
                     side: const BorderSide(color: green),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _openCart,
+                  icon: const Icon(Icons.shopping_cart_outlined, size: 15),
+                  label: Text(
+                    'Cart • $cartCount',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12.5),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                   ),
@@ -2197,7 +2198,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                     style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 12.5),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: cartCount > 0 ? green : const Color(0xFF0F172A),
+                    backgroundColor: green,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2216,7 +2217,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
         Text(
           'Marketplace',
           style: GoogleFonts.inter(
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             color: dark,
             letterSpacing: -0.4,
@@ -2232,34 +2233,35 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
           ),
         ),
         const SizedBox(width: 20),
-        OutlinedButton(
-          onPressed: _showSellProductDialog,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: dark,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFFD4D4D8)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          ),
-          child: Text(
-            'Sell Produce',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
-          ),
-        ),
-        const SizedBox(width: 8),
         OutlinedButton.icon(
-          onPressed: _openCart,
-          icon: const Icon(Icons.shopping_cart_outlined, size: 16),
+          onPressed: _showSellProductDialog,
+          icon: const Icon(Icons.storefront_outlined, size: 16),
           label: Text(
-            'Cart ($cartCount)',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13.5),
+            'Sell Produce',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: green,
             backgroundColor: Colors.white,
-            side: const BorderSide(color: green),
+            side: const BorderSide(color: Color(0xFF86EFAC)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ElevatedButton.icon(
+          onPressed: _openCart,
+          icon: const Icon(Icons.shopping_cart_outlined, size: 16),
+          label: Text(
+            'Cart • $cartCount',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: green,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           ),
         ),
         const SizedBox(width: 8),
@@ -2268,14 +2270,14 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
           icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 16),
           label: Text(
             checkoutLabel,
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13.5),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: cartCount > 0 ? green : const Color(0xFF0F172A),
+            backgroundColor: green,
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
           ),
         ),
       ],
@@ -2295,12 +2297,12 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
         onChanged: (_) => setState(() {}),
         style: GoogleFonts.inter(fontSize: 13.5, color: dark),
         decoration: InputDecoration(
-          hintText: 'Search produce...',
+          hintText: 'Search produce, farms or sellers...',
           hintStyle: GoogleFonts.inter(fontSize: 13.5, color: muted),
-          suffixIcon: const Icon(Icons.search_rounded, color: muted, size: 19),
+          prefixIcon: const Icon(Icons.search_rounded, color: muted, size: 19),
           border: InputBorder.none,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
       ),
     );
@@ -2311,7 +2313,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
         _selectedCategoryFilter != 'All categories' ||
         _selectedType != 'All types' ||
         _selectedPriceRange != 'Any price' ||
-        _selectedSort != 'Recommended' ||
         _currentViewMode != 'grid';
 
     return Row(
@@ -2327,7 +2328,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                 final isSelected = _tabController.index == index;
 
                 return Padding(
-                  padding: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.only(right: 8),
                   child: InkWell(
                     onTap: () {
                       _tabController.animateTo(index);
@@ -2343,15 +2344,18 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected ? stoneBg : Colors.transparent,
+                        color: isSelected ? green : Colors.white,
                         borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isSelected ? green : const Color(0xFFD4D4D8),
+                        ),
                       ),
                       child: Text(
                         cat,
                         style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: isSelected ? dark : const Color(0xFF3F3F46),
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected ? Colors.white : const Color(0xFF3F3F46),
                         ),
                       ),
                     ),
@@ -2361,46 +2365,6 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             ),
           ),
         ),
-        if (!isMobile) ...[
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFD4D4D8)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final mode in const [
-                  ('grid', Icons.grid_view_rounded, 'Grid view'),
-                  ('list', Icons.reorder_rounded, 'List view'),
-                  ('map', Icons.map_outlined, 'Map view'),
-                ])
-                  Tooltip(
-                    message: mode.$3,
-                    child: InkWell(
-                      onTap: () => setState(() => _currentViewMode = mode.$1),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: _currentViewMode == mode.$1 ? green : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Icon(
-                          mode.$2,
-                          size: 16,
-                          color: _currentViewMode == mode.$1 ? Colors.white : const Color(0xFF52525B),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
         const SizedBox(width: 10),
         InkWell(
           onTap: _showFiltersAndSortSheet,
@@ -2417,101 +2381,159 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Icon(
+                  Icons.filter_alt_outlined,
+                  size: 16,
+                  color: hasActiveFilters ? green : const Color(0xFF3F3F46),
+                ),
+                const SizedBox(width: 5),
                 Text(
-                  isMobile ? 'Filters' : 'Filters & Sort',
+                  'Filters',
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: hasActiveFilters ? green : dark,
                   ),
                 ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: hasActiveFilters ? green : dark,
-                ),
               ],
             ),
           ),
         ),
+        if (!isMobile) ...[
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            tooltip: 'Sort Marketplace Listings',
+            offset: const Offset(0, 40),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            onSelected: (val) => setState(() => _selectedSort = val),
+            itemBuilder: (ctx) => [
+              for (final option in const [
+                'Recommended',
+                'Lowest Price',
+                'Highest Price',
+                'Nearest Distance',
+              ])
+                PopupMenuItem<String>(
+                  value: option,
+                  child: Row(
+                    children: [
+                      Icon(
+                        _selectedSort == option
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 16,
+                        color: _selectedSort == option ? green : muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        option,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: _selectedSort == option
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFD4D4D8)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Sort: $_selectedSort',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: dark,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: dark,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildUnifiedInsightBanner(bool isMobile, bool isDemo, int trucksCount) {
-    final demandLink = InkWell(
+    final demandContent = InkWell(
       onTap: () => _showMarketDemandReportDialog(isDemo),
-      child: Text(
-        '(View Report)',
-        style: GoogleFonts.inter(
-          fontSize: isMobile ? 12 : 13,
-          fontWeight: FontWeight.w500,
-          color: dark,
-          decoration: TextDecoration.underline,
-        ),
+      borderRadius: BorderRadius.circular(8),
+      child: Row(
+        children: [
+          const Icon(Icons.bar_chart_rounded, size: 17, color: green),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: GoogleFonts.inter(
+                  fontSize: isMobile ? 12 : 13,
+                  color: const Color(0xFF3F3F46),
+                ),
+                children: [
+                  const TextSpan(
+                    text: 'Market update • ',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: green),
+                  ),
+                  TextSpan(
+                    text: isDemo
+                        ? 'Maize prices up 15% this week'
+                        : 'Live market baseline active',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
 
-    final bookNowLink = InkWell(
+    final transportContent = InkWell(
       onTap: _showNearbyTransportBottomSheet,
-      child: Text(
-        '(Book Now)',
-        style: GoogleFonts.inter(
-          fontSize: isMobile ? 12 : 13,
-          fontWeight: FontWeight.w500,
-          color: dark,
-          decoration: TextDecoration.underline,
-        ),
+      borderRadius: BorderRadius.circular(8),
+      child: Row(
+        children: [
+          const Icon(Icons.local_shipping_outlined, size: 17, color: Color(0xFF334155)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: GoogleFonts.inter(
+                  fontSize: isMobile ? 12 : 13,
+                  color: const Color(0xFF3F3F46),
+                ),
+                children: [
+                  const TextSpan(
+                    text: 'Transport • ',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: dark),
+                  ),
+                  TextSpan(text: '$trucksCount nearby transporters'),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-
-    final demandContent = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      runSpacing: 2,
-      children: [
-        Text(
-          'Market Demand:',
-          style: GoogleFonts.inter(
-            fontSize: isMobile ? 12 : 13,
-            fontWeight: FontWeight.w700,
-            color: dark,
-          ),
-        ),
-        Text(
-          isDemo ? 'Maize up 15% this week' : 'Live market baseline active',
-          style: GoogleFonts.inter(
-            fontSize: isMobile ? 12 : 13,
-            color: const Color(0xFF3F3F46),
-          ),
-        ),
-        demandLink,
-      ],
-    );
-
-    final transportContent = Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      runSpacing: 2,
-      children: [
-        Text(
-          'Transport:',
-          style: GoogleFonts.inter(
-            fontSize: isMobile ? 12 : 13,
-            fontWeight: FontWeight.w700,
-            color: dark,
-          ),
-        ),
-        Text(
-          '$trucksCount nearby transporters available',
-          style: GoogleFonts.inter(
-            fontSize: isMobile ? 12 : 13,
-            color: const Color(0xFF3F3F46),
-          ),
-        ),
-        bookNowLink,
-      ],
     );
 
     return Container(
@@ -2521,8 +2543,9 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
         vertical: isMobile ? 10 : 11,
       ),
       decoration: BoxDecoration(
-        color: stoneBg,
+        color: const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFDCFCE7)),
       ),
       child: isMobile
           ? Column(
@@ -2531,7 +2554,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                 demandContent,
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 6),
-                  child: Divider(height: 1, color: Color(0xFFD6D3CB)),
+                  child: Divider(height: 1, color: Color(0xFFDCFCE7)),
                 ),
                 transportContent,
               ],
@@ -2543,7 +2566,7 @@ class _MarketplacePageState extends ConsumerState<MarketplacePage>
                   width: 1,
                   height: 18,
                   margin: const EdgeInsets.symmetric(horizontal: 18),
-                  color: const Color(0xFFD0CCC2),
+                  color: const Color(0xFFBBF7D0),
                 ),
                 Expanded(child: transportContent),
               ],
@@ -2825,7 +2848,7 @@ class _MarketplaceProductCard extends StatelessWidget {
     final p = product;
     final priceParts = p.price.split('/');
     final mainPrice = priceParts.first.trim();
-    final unitSuffix = priceParts.length > 1 ? '/ ${priceParts.sublist(1).join('/').trim()}' : '';
+    final unitSuffix = priceParts.length > 1 ? '/${priceParts.sublist(1).join('/').trim()}' : '';
     final compactQuantity = p.quantity.replaceAll(' available', '').trim();
     final pad = isMobile ? 10.0 : 14.0;
 
@@ -2851,7 +2874,7 @@ class _MarketplaceProductCard extends StatelessWidget {
             GestureDetector(
               onTap: onViewDetails,
               child: SizedBox(
-                height: isMobile ? 112 : 138,
+                height: isMobile ? 116 : 144,
                 width: double.infinity,
                 child: Stack(
                   children: [
@@ -2956,11 +2979,11 @@ class _MarketplaceProductCard extends StatelessWidget {
                                 ),
                                 if (unitSuffix.isNotEmpty)
                                   TextSpan(
-                                    text: ' $unitSuffix',
+                                    text: unitSuffix,
                                     style: GoogleFonts.inter(
-                                      fontSize: isMobile ? 10.5 : 12.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: const Color(0xFF3F3F46),
+                                      fontSize: isMobile ? 11 : 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: _MarketplacePageState.green,
                                     ),
                                   ),
                               ],
@@ -2974,26 +2997,22 @@ class _MarketplaceProductCard extends StatelessWidget {
                     // Row 2: Seller + Verified + Available Quantity
                     Row(
                       children: [
-                        const Icon(Icons.check_circle, size: 13, color: Color(0xFF71717A)),
+                        const Icon(
+                          Icons.verified_user_outlined,
+                          size: 13,
+                          color: _MarketplacePageState.green,
+                        ),
                         const SizedBox(width: 4),
                         Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  p.seller,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: isMobile ? 10.5 : 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF52525B),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              const Icon(Icons.verified, size: 12, color: Color(0xFF71717A)),
-                            ],
+                          child: Text(
+                            p.seller,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: isMobile ? 10.5 : 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF52525B),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -3003,7 +3022,7 @@ class _MarketplaceProductCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: isMobile ? 10.5 : 11.5,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                             color: const Color(0xFF3F3F46),
                           ),
                         ),
@@ -3012,31 +3031,28 @@ class _MarketplaceProductCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     InkWell(
                       onTap: () => _showVerifiedFarmOriginDialog(context, p),
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: _MarketplacePageState.green.withValues(alpha: 0.35),
-                          ),
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.verified_user_outlined,
+                              Icons.check_circle_outline,
                               size: 11,
                               color: _MarketplacePageState.green,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Verified Farm Origin',
+                              'Verified Farm',
                               style: GoogleFonts.inter(
-                                fontSize: isMobile ? 9.5 : 10,
+                                fontSize: isMobile ? 9.5 : 10.5,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF15803D),
+                                color: _MarketplacePageState.green,
                               ),
                             ),
                           ],
@@ -3046,12 +3062,20 @@ class _MarketplaceProductCard extends StatelessWidget {
 
                     const Spacer(),
 
-                    // Row 3: Full-width + Add button
+                    // Row 3: Full-width Add to cart button
                     SizedBox(
                       width: double.infinity,
                       height: isMobile ? 34 : 38,
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         onPressed: onAddToCart,
+                        icon: const Icon(Icons.shopping_cart_outlined, size: 15),
+                        label: Text(
+                          'Add to cart',
+                          style: GoogleFonts.inter(
+                            fontSize: isMobile ? 12.5 : 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _MarketplacePageState.green,
                           foregroundColor: Colors.white,
@@ -3059,13 +3083,6 @@ class _MarketplaceProductCard extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: Text(
-                          '+ Add',
-                          style: GoogleFonts.inter(
-                            fontSize: isMobile ? 12.5 : 13.5,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

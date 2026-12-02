@@ -212,7 +212,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '2,000 kg available',
       distance: '3.2 km',
-      imageUrl: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/maize.jpg',
     ),
     MarketplaceProduct(
       name: 'Potatoes',
@@ -223,7 +223,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '500 kg available',
       distance: '11 km',
-      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/potatoes.jpg',
     ),
     MarketplaceProduct(
       name: 'Onions',
@@ -245,7 +245,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '12 km',
-      imageUrl: 'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/green_beans.jpg',
     ),
     MarketplaceProduct(
       name: 'Cabbage',
@@ -256,7 +256,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '400 kg available',
       distance: '13 km',
-      imageUrl: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/cabbage.jpg',
     ),
     MarketplaceProduct(
       name: 'Avocados',
@@ -267,7 +267,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '200 kg available',
       distance: '20 km',
-      imageUrl: 'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/avocados.jpg',
     ),
     MarketplaceProduct(
       name: 'Oranges',
@@ -278,7 +278,7 @@ class MockAppData {
       location: 'Chiredzi',
       quantity: '300 kg available',
       distance: '22 km',
-      imageUrl: 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/oranges.jpg',
     ),
     MarketplaceProduct(
       name: 'Carrots',
@@ -289,7 +289,7 @@ class MockAppData {
       location: 'Harare',
       quantity: '1,500 kg available',
       distance: '18 km',
-      imageUrl: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?fm=jpg&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/carrots.jpg',
     ),
     MarketplaceProduct(
       name: 'Sweet Potatoes',
@@ -300,7 +300,7 @@ class MockAppData {
       location: 'Bindura',
       quantity: '800 kg available',
       distance: '25 km',
-      imageUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=80',
+      imageUrl: 'assets/images/sweet_potatoes.jpg',
     ),
     MarketplaceProduct(
       name: 'Watermelon',
