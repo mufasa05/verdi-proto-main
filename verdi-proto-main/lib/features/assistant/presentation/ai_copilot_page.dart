@@ -9,10 +9,22 @@ import 'package:provider/provider.dart' as legacy_provider;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../state/app_state.dart';
-import '../../ai_assistant/presentation/widgets/embedded_sub_ai_view.dart';
 import '../live/models/live_ai_event.dart';
 import '../live/providers/live_ai_provider.dart';
+import '../services/dhuku_voice_engine.dart';
 import '../services/shona_speech_service.dart';
+
+class _VoiceTurn {
+  final String speaker;
+  final String text;
+  final bool isUser;
+
+  const _VoiceTurn({
+    required this.speaker,
+    required this.text,
+    this.isUser = false,
+  });
+}
 
 class _CallLogEntry {
   final String time;
@@ -47,11 +59,14 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
 
   late final AnimationController _waveCtrl;
   Timer? _callTimer;
+  Timer? _barTimer;
 
   int _selectedMode = 0; // 0 = Voice Call, 1 = Text Chat
   bool _callActive = false;
   bool _isMuted = false;
+  bool _speakerMuted = false;
   bool _isListening = false;
+  bool _isThinking = false;
   bool _isSpeaking = false;
   int _callSeconds = 0;
   int _reloadToken = 0;
@@ -59,9 +74,12 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
   String _selectedLanguage = 'Shona (sn-ZW)';
   String _selectedPersona = 'Visionary — Lead Agronomist';
   String _liveTranscript = '';
+  String _streamingAgentText = '';
   String? _lastCallTopic;
   Uint8List? _attachedPhotoBytes;
   String? _attachedPhotoName;
+  final List<_VoiceTurn> _turns = [];
+  List<int> _waveformBars = List<int>.filled(28, 14);
 
   final List<_CallLogEntry> _recentCalls = [
     const _CallLogEntry(
@@ -82,14 +100,19 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
   static const List<String> _languages = [
     'Shona (sn-ZW)',
     'English (en-ZW)',
-    'Ndebele (nd-ZW)',
   ];
 
-  static const List<String> _personas = [
-    'Visionary — Lead Agronomist',
-    'Mbare Market Analyst',
-    'Cold-Chain Freight Advisor',
-  ];
+  static const Map<String, String> _personaVoiceIds = {
+    'Visionary — Lead Agronomist': 'visionary',
+    'Tatenda — Soil & Crop Advisor': 'tatenda',
+    'Bella — Extension Specialist': 'bella',
+    'Ivvan — Irrigation Engineer': 'ivvan',
+    'Jessica — Market Intelligence': 'jessica',
+    'Laura — Weather Forecaster': 'laura',
+    'Sarah — Livestock Consultant': 'sarah',
+  };
+
+  static final List<String> _personas = _personaVoiceIds.keys.toList(growable: false);
 
   static const List<String> _quickFieldPrompts = [
     'Diagnose crop stress in Zone 2',
@@ -110,6 +133,8 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
   @override
   void dispose() {
     _callTimer?.cancel();
+    _barTimer?.cancel();
+    DhukuVoiceEngine.instance.abort();
     ShonaSpeechService.instance.stopListening();
     ShonaSpeechService.instance.stopShona();
     _waveCtrl.dispose();
@@ -168,15 +193,67 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
     return uri.toString();
   }
 
-  String _voicePersonaName() {
-    if (_selectedPersona.startsWith('Mbare')) return 'Echo';
-    if (_selectedPersona.startsWith('Cold-Chain')) return 'Nova';
-    return 'Kari';
+  int _streamEpoch = 0;
+
+  String _speechLangCode() =>
+      _selectedLanguage.contains('en-ZW') ? 'en-ZW' : 'sn-ZW';
+
+  String _personaVoiceId() =>
+      _personaVoiceIds[_selectedPersona] ?? 'visionary';
+
+  String _personaShortName() =>
+      _selectedPersona.split(' — ').first;
+
+  String _ttsFallbackPersona() {
+    switch (_personaVoiceId()) {
+      case 'ivvan':
+      case 'tatenda':
+        return 'Echo';
+      case 'bella':
+      case 'sarah':
+        return 'Nova';
+      default:
+        return 'Kari';
+    }
+  }
+
+  void _startWaveformSync() {
+    _barTimer?.cancel();
+    _barTimer = Timer.periodic(const Duration(milliseconds: 70), (_) {
+      if (!mounted || !_callActive) return;
+      if (_isSpeaking && !_speakerMuted) {
+        final bars = DhukuVoiceEngine.instance.getFrequencyBars(28);
+        setState(() => _waveformBars = bars);
+      } else if (_isListening && !_isMuted) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final amp = _liveTranscript.isNotEmpty ? 42.0 : 18.0;
+        setState(() {
+          _waveformBars = List<int>.generate(28, (i) {
+            final wave = 0.5 + 0.5 * ((now / 150.0 + i * 0.45) % 3.14159) / 3.14159;
+            return (12 + amp * wave).round().clamp(8, 92);
+          });
+        });
+      } else if (_isThinking) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        setState(() {
+          _waveformBars = List<int>.generate(28, (i) {
+            final wave = 0.4 + 0.6 * ((now / 110.0 + i * 0.35) % 3.14159) / 3.14159;
+            return (14 + 26 * wave).round().clamp(8, 70);
+          });
+        });
+      } else {
+        setState(() => _waveformBars = List<int>.filled(28, 12));
+      }
+    });
   }
 
   void _beginListening() {
-    if (!mounted || !_callActive || _isMuted || _isSpeaking) return;
+    if (!mounted || !_callActive || _isMuted || _isSpeaking || _isThinking) {
+      return;
+    }
     ShonaSpeechService.instance.startListeningWithVad(
+      lang: _speechLangCode(),
+      vadDelayMs: 650,
       onResult: (recognized) {
         if (!mounted || !_callActive) return;
         setState(() => _liveTranscript = recognized);
@@ -196,14 +273,18 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
 
   void _startVoiceCall() {
     _callTimer?.cancel();
+    DhukuVoiceEngine.instance.unlockAudio();
+    DhukuVoiceEngine.instance.setSpeakerMuted(_speakerMuted);
     ShonaSpeechService.instance.stopListening();
     ShonaSpeechService.instance.stopShona();
     setState(() {
       _selectedMode = 0;
       _callActive = true;
       _isMuted = false;
+      _isThinking = false;
       _isSpeaking = false;
       _liveTranscript = '';
+      _streamingAgentText = '';
       _lastCallTopic = null;
       _callSeconds = 0;
     });
@@ -212,6 +293,7 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
         setState(() => _callSeconds++);
       }
     });
+    _startWaveformSync();
     _beginListening();
   }
 
@@ -220,18 +302,54 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
     setState(() => _isMuted = nextMuted);
     if (nextMuted) {
       ShonaSpeechService.instance.stopListening();
+      setState(() => _isListening = false);
+    } else if (!_isThinking && !_isSpeaking) {
+      _beginListening();
+    }
+  }
+
+  void _toggleSpeakerMute() {
+    final next = !_speakerMuted;
+    DhukuVoiceEngine.instance.setSpeakerMuted(next);
+    if (next) {
       ShonaSpeechService.instance.stopShona();
-      setState(() {
-        _isListening = false;
-        _isSpeaking = false;
-      });
-    } else {
+    }
+    setState(() {
+      _speakerMuted = next;
+      if (next) _isSpeaking = false;
+    });
+    if (next && _callActive && !_isMuted && !_isThinking) {
+      _beginListening();
+    }
+  }
+
+  void _interruptAndListen() {
+    if (!_callActive) return;
+    _streamEpoch++;
+    DhukuVoiceEngine.instance.abort();
+    ShonaSpeechService.instance.stopShona();
+    if (_streamingAgentText.trim().isNotEmpty) {
+      _turns.add(_VoiceTurn(
+        speaker: 'Verdi (${_personaShortName()})',
+        text: _streamingAgentText.trim(),
+      ));
+    }
+    setState(() {
+      _isThinking = false;
+      _isSpeaking = false;
+      _streamingAgentText = '';
+      _liveTranscript = '';
+    });
+    if (!_isMuted) {
       _beginListening();
     }
   }
 
   void _endVoiceCall({String? lastQuery}) {
+    _streamEpoch++;
     _callTimer?.cancel();
+    _barTimer?.cancel();
+    DhukuVoiceEngine.instance.abort();
     ShonaSpeechService.instance.stopListening();
     ShonaSpeechService.instance.stopShona();
     final elapsed = _formatDuration(_callSeconds);
@@ -254,10 +372,13 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
       _callActive = false;
       _isMuted = false;
       _isListening = false;
+      _isThinking = false;
       _isSpeaking = false;
+      _streamingAgentText = '';
       _liveTranscript = '';
       _lastCallTopic = null;
       _callSeconds = 0;
+      _waveformBars = List<int>.filled(28, 14);
     });
   }
 
@@ -299,6 +420,54 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
     });
   }
 
+  Future<void> _fallbackToCopilot(String fullPrompt, int epoch) async {
+    if (!mounted || epoch != _streamEpoch) return;
+    final provider = legacy_provider.Provider.of<LiveAiProvider>(
+      context,
+      listen: false,
+    );
+    final convId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+    await provider.sendPrompt(fullPrompt, convId);
+    if (!mounted || epoch != _streamEpoch) return;
+
+    final reply = provider.currentReply.trim();
+    if (reply.isNotEmpty) {
+      setState(() {
+        _turns.add(_VoiceTurn(
+          speaker: 'Verdi (${_personaShortName()})',
+          text: reply,
+        ));
+        _isThinking = false;
+        _streamingAgentText = '';
+      });
+      _scrollToBottom();
+
+      if (_callActive && !_speakerMuted) {
+        ShonaSpeechService.instance.stopListening();
+        setState(() {
+          _isListening = false;
+          _isSpeaking = true;
+        });
+        ShonaSpeechService.instance.speakShona(
+          reply,
+          voicePersona: _ttsFallbackPersona(),
+          onComplete: () {
+            if (!mounted || epoch != _streamEpoch) return;
+            setState(() => _isSpeaking = false);
+            if (_callActive && !_isMuted && !_isThinking) {
+              _beginListening();
+            }
+          },
+        );
+      } else if (_callActive && !_isMuted) {
+        _beginListening();
+      }
+    } else {
+      setState(() => _isThinking = false);
+      if (_callActive && !_isMuted) _beginListening();
+    }
+  }
+
   Future<void> _submitPrompt(String prompt) async {
     final raw = prompt.trim();
     if (raw.isEmpty && _attachedPhotoBytes == null) return;
@@ -306,39 +475,72 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
         ? '[Crop Photo Attached: $_attachedPhotoName] ${raw.isEmpty ? "Please diagnose crop health in this photo." : raw}'
         : raw;
 
-    final provider = legacy_provider.Provider.of<LiveAiProvider>(
-      context,
-      listen: false,
-    );
-    final convId = 'conv_${DateTime.now().millisecondsSinceEpoch}';
+    final epoch = ++_streamEpoch;
     _promptCtrl.clear();
+    ShonaSpeechService.instance.stopListening();
+    ShonaSpeechService.instance.stopShona();
+    DhukuVoiceEngine.instance.unlockAudio();
+
     setState(() {
       if (_callActive) _lastCallTopic = raw.isEmpty ? _attachedPhotoName : raw;
+      _turns.add(_VoiceTurn(speaker: 'You', text: fullPrompt, isUser: true));
+      _streamingAgentText = '';
+      _isListening = false;
+      _isSpeaking = false;
+      _isThinking = true;
       _attachedPhotoBytes = null;
       _attachedPhotoName = null;
     });
-
-    await provider.sendPrompt(fullPrompt, convId);
     _scrollToBottom();
 
-    if (mounted && _callActive && !_isMuted && provider.currentReply.trim().isNotEmpty) {
-      ShonaSpeechService.instance.stopListening();
-      setState(() {
-        _isListening = false;
-        _isSpeaking = true;
-      });
-      ShonaSpeechService.instance.speakShona(
-        provider.currentReply,
-        voicePersona: _voicePersonaName(),
-        onComplete: () {
-          if (!mounted) return;
-          setState(() => _isSpeaking = false);
-          if (_callActive && !_isMuted) {
-            _beginListening();
+    final muteAudio = !_callActive || _speakerMuted;
+    await DhukuVoiceEngine.instance.streamPrompt(
+      text: fullPrompt,
+      voiceId: _personaVoiceId(),
+      muteAudio: muteAudio,
+      onText: (chunk) {
+        if (!mounted || epoch != _streamEpoch) return;
+        setState(() {
+          _streamingAgentText = _streamingAgentText.isEmpty
+              ? chunk
+              : '$_streamingAgentText $chunk';
+        });
+        _scrollToBottom();
+      },
+      onSpeakingChanged: (playing) {
+        if (!mounted || epoch != _streamEpoch) return;
+        setState(() {
+          _isSpeaking = playing;
+          if (playing) _isThinking = false;
+        });
+        if (!playing && !_isThinking && _callActive && !_isMuted) {
+          _beginListening();
+        }
+      },
+      onError: (err) {
+        if (!mounted || epoch != _streamEpoch) return;
+        debugPrint('Verdi Voice Engine upstream notice ($err); activating resilient fallback.');
+        _fallbackToCopilot(fullPrompt, epoch);
+      },
+      onDone: () {
+        if (!mounted || epoch != _streamEpoch) return;
+        final finalText = _streamingAgentText.trim();
+        setState(() {
+          if (finalText.isNotEmpty) {
+            _turns.add(_VoiceTurn(
+              speaker: 'Verdi (${_personaShortName()})',
+              text: finalText,
+            ));
           }
-        },
-      );
-    }
+          _streamingAgentText = '';
+          _isThinking = false;
+        });
+        _scrollToBottom();
+        if (_callActive && !_isMuted && !_isSpeaking) {
+          _beginListening();
+        }
+      },
+    );
   }
 
   @override
@@ -815,24 +1017,26 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
   }
 
   Widget _buildVoiceStageColumn(bool isMobile, UserRole role, String location) {
-    final contextualUrl = _contextualVoiceUrl(role, location);
     final String headline;
     final String subtitle;
 
     if (!_callActive) {
       headline = 'Ready for a Voice Call';
       subtitle = 'Tap the button below to start speaking with Verdi AI';
+    } else if (_isThinking && _streamingAgentText.isEmpty) {
+      headline = 'Verdi is Thinking...';
+      subtitle = 'Mic paused • Streaming ${_personaShortName()}';
+    } else if (_isSpeaking) {
+      headline = _speakerMuted ? 'Speaker Muted' : 'Verdi is Speaking...';
+      subtitle = 'Tap orb to interrupt • ${_personaShortName()}';
     } else if (_isMuted) {
       headline = 'Microphone Muted';
-      subtitle = 'Tap Unmute or Speak to resume your conversation';
-    } else if (_isSpeaking) {
-      headline = 'Verdi AI Responding...';
-      subtitle = 'Speaking as $_selectedPersona';
+      subtitle = 'Tap Unmute or type a note on the right';
     } else if (_isListening) {
       headline = 'Listening... Speak Now';
       subtitle = _liveTranscript.isNotEmpty
           ? '"$_liveTranscript"'
-          : 'Connected in $_selectedLanguage • Ask about crops, prices or pests';
+          : 'Speak naturally in $_selectedLanguage • Mic pauses when Verdi replies';
     } else {
       headline = 'Verdi AI Connected';
       subtitle = 'Tap Speak or select a quick prompt on the right';
@@ -846,363 +1050,418 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
           radius: 0.9,
         ),
       ),
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
+      child: Column(
         children: [
-          // Keep the external voice engine abstracted offscreen with role/location context
-          // so the dark secondary "Tap to Call" frame never interrupts the native Verdi stage.
-          Positioned(
-            left: -9999,
-            top: -9999,
-            width: 1,
-            height: 1,
-            child: IgnorePointer(
-              child: EmbeddedSubAiView(
-                url: contextualUrl,
-                reloadToken: _reloadToken,
+          // Top Controls Bar (Language + Voice Persona + Inline Live Timer)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _compactSelectorPill(
+                icon: Icons.mic_none_rounded,
+                prefix: 'Mic:',
+                value: _selectedLanguage,
+                options: _languages,
+                onChanged: (v) {
+                  setState(() => _selectedLanguage = v);
+                  if (_callActive && !_isMuted && !_isSpeaking && !_isThinking) {
+                    _beginListening();
+                  }
+                },
               ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(isMobile ? 12 : 16),
-            child: Column(
-              children: [
-                // Top Controls Bar (Language + Persona + Inline Live Timer)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _compactSelectorPill(
-                      icon: Icons.mic_none_rounded,
-                      prefix: 'Mic:',
-                      value: _selectedLanguage,
-                      options: _languages,
-                      onChanged: (v) => setState(() => _selectedLanguage = v),
-                    ),
-                    _compactSelectorPill(
-                      icon: Icons.psychology_outlined,
-                      prefix: '',
-                      value: _selectedPersona,
-                      options: _personas,
-                      onChanged: (v) => setState(() => _selectedPersona = v),
-                    ),
-                    if (_callActive)
+              _compactSelectorPill(
+                icon: Icons.psychology_outlined,
+                prefix: '',
+                value: _selectedPersona,
+                options: _personas,
+                onChanged: (v) => setState(() => _selectedPersona = v),
+              ),
+              if (_callActive)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        width: 7,
+                        height: 7,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0F172A),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: _isMuted
-                                    ? Colors.amber
-                                    : const Color(0xFF22C55E),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Live • ${_formatDuration(_callSeconds)}',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                          color: _isMuted
+                              ? Colors.amber
+                              : const Color(0xFF22C55E),
+                          shape: BoxShape.circle,
                         ),
                       ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        'Live • ${_formatDuration(_callSeconds)}',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
+            ],
+          ),
+          const SizedBox(height: 10),
 
-                // Unified First-Screen Voice Stage (Idle & Active In-Place)
-                Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedBuilder(
-                          animation: _waveCtrl,
-                          builder: (context, _) {
-                            final activePulse = _callActive && !_isMuted
-                                ? (0.32 + 0.14 * (_waveCtrl.value))
-                                : 0.25;
-                            return SizedBox(
-                              height: isMobile ? 96 : 114,
-                              width: isMobile ? 280 : 380,
-                              child: CustomPaint(
-                                painter: _VoiceWaveformPainter(
-                                  progress: _callActive && _isMuted
-                                      ? 0.0
-                                      : _waveCtrl.value,
-                                ),
-                                child: Center(
-                                  child: Container(
-                                    width: isMobile ? 76 : 88,
-                                    height: isMobile ? 76 : 88,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        colors: _callActive && !_isMuted
-                                            ? const [Color(0xFF86EFAC), Color(0xFFBBF7D0)]
-                                            : const [Color(0xFFBBF7D0), Color(0xFFDCFCE7)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: _green.withValues(alpha: activePulse),
-                                          blurRadius: _callActive ? 24 : 18,
-                                          spreadRadius: _callActive ? 4 : 2,
-                                        ),
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: Container(
-                                        width: isMobile ? 54 : 62,
-                                        height: isMobile ? 54 : 62,
-                                        decoration: const BoxDecoration(
-                                          color: Colors.white,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Icon(
-                                          _callActive && _isListening
-                                              ? Icons.graphic_eq_rounded
-                                              : (_callActive && _isSpeaking
-                                                  ? Icons.volume_up_rounded
-                                                  : Icons.smart_toy_rounded),
-                                          color: _callActive && !_isMuted
-                                              ? _green
-                                              : const Color(0xFF0F172A),
-                                          size: 32,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          headline,
-                          style: GoogleFonts.inter(
-                            fontSize: isMobile ? 18 : 21,
-                            fontWeight: FontWeight.w800,
-                            color: _dark,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: isMobile ? 12 : 13,
-                              fontWeight: _callActive && _liveTranscript.isNotEmpty
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: _callActive && _liveTranscript.isNotEmpty
-                                  ? _emerald
-                                  : _muted,
+          // Unified First-Screen Voice Stage (Idle & Active In-Place)
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      if (!_callActive) {
+                        _startVoiceCall();
+                      } else if (_isSpeaking || _isThinking) {
+                        _interruptAndListen();
+                      } else if (_liveTranscript.trim().isNotEmpty) {
+                        final text = _liveTranscript.trim();
+                        setState(() => _liveTranscript = '');
+                        _submitPrompt(text);
+                      } else if (!_isMuted && !_isListening) {
+                        _beginListening();
+                      }
+                    },
+                    child: AnimatedBuilder(
+                      animation: _waveCtrl,
+                      builder: (context, _) {
+                        final activePulse = _callActive && !_isMuted
+                            ? (0.32 + 0.14 * (_waveCtrl.value))
+                            : 0.25;
+                        return SizedBox(
+                          height: isMobile ? 96 : 114,
+                          width: isMobile ? 280 : 380,
+                          child: CustomPaint(
+                            painter: _VoiceWaveformPainter(
+                              progress: _callActive && _isMuted
+                                  ? 0.0
+                                  : _waveCtrl.value,
+                              bars: _callActive ? _waveformBars : const [],
+                              isActive: _callActive &&
+                                  (_isListening || _isSpeaking || _isThinking),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (!_callActive)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
+                            child: Center(
+                              child: Container(
+                                width: isMobile ? 76 : 88,
+                                height: isMobile ? 76 : 88,
                                 decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF22C55E), Color(0xFF15803D)],
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: _isThinking
+                                        ? const [Color(0xFFFDE68A), Color(0xFFFEF3C7)]
+                                        : (_callActive && !_isMuted
+                                            ? const [Color(0xFF86EFAC), Color(0xFFBBF7D0)]
+                                            : const [Color(0xFFBBF7D0), Color(0xFFDCFCE7)]),
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
                                   ),
-                                  borderRadius: BorderRadius.circular(999),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: _green.withValues(alpha: 0.35),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 5),
+                                      color: (_isThinking ? Colors.amber : _green)
+                                          .withValues(alpha: activePulse),
+                                      blurRadius: _callActive ? 24 : 18,
+                                      spreadRadius: _callActive ? 4 : 2,
                                     ),
                                   ],
                                 ),
-                                child: ElevatedButton.icon(
-                                  onPressed: _startVoiceCall,
-                                  icon: const Icon(Icons.call_rounded, size: 18),
-                                  label: Text(
-                                    'Start Voice Call',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    foregroundColor: Colors.white,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Tooltip(
-                                message: 'Switch to Text Chat',
-                                child: InkWell(
-                                  onTap: () => setState(() => _selectedMode = 1),
-                                  borderRadius: BorderRadius.circular(999),
+                                child: Center(
                                   child: Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
+                                    width: isMobile ? 54 : 62,
+                                    height: isMobile ? 54 : 62,
+                                    decoration: const BoxDecoration(
                                       color: Colors.white,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: _cardBorder),
                                     ),
-                                    child: const Icon(
-                                      Icons.keyboard_alt_outlined,
-                                      size: 19,
-                                      color: _muted,
+                                    child: Icon(
+                                      _callActive && _isListening
+                                          ? Icons.graphic_eq_rounded
+                                          : (_callActive && _isSpeaking
+                                              ? Icons.volume_up_rounded
+                                              : (_isThinking
+                                                  ? Icons.hourglass_top_rounded
+                                                  : Icons.smart_toy_rounded)),
+                                      color: _isThinking
+                                          ? Colors.amber.shade700
+                                          : (_callActive && !_isMuted
+                                              ? _green
+                                              : const Color(0xFF0F172A)),
+                                      size: 32,
                                     ),
                                   ),
                                 ),
                               ),
-                            ],
-                          )
-                        else
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _toggleMute,
-                                icon: Icon(
-                                  _isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
-                                  size: 17,
-                                ),
-                                label: Text(_isMuted ? 'Unmute' : 'Mute'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _isMuted ? Colors.amber.shade800 : _dark,
-                                  backgroundColor: _isMuted
-                                      ? const Color(0xFFFEF3C7)
-                                      : Colors.white,
-                                  side: BorderSide(
-                                    color: _isMuted ? Colors.amber.shade400 : _cardBorder,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                ),
-                              ),
-                              if (!_isListening && !_isSpeaking && !_isMuted)
-                                ElevatedButton.icon(
-                                  onPressed: _beginListening,
-                                  icon: const Icon(Icons.mic_rounded, size: 17),
-                                  label: const Text('Speak'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _green,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                  ),
-                                ),
-                              ElevatedButton.icon(
-                                onPressed: _endVoiceCall,
-                                icon: const Icon(Icons.call_end_rounded, size: 17),
-                                label: const Text('End Call'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFDC2626),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    headline,
+                    style: GoogleFonts.inter(
+                      fontSize: isMobile ? 18 : 21,
+                      fontWeight: FontWeight.w800,
+                      color: _dark,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: isMobile ? 12 : 13,
+                        fontWeight: _callActive && _liveTranscript.isNotEmpty
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: _callActive && _liveTranscript.isNotEmpty
+                            ? _emerald
+                            : _muted,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (!_callActive)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF22C55E), Color(0xFF15803D)],
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _green.withValues(alpha: 0.35),
+                                blurRadius: 14,
+                                offset: const Offset(0, 5),
                               ),
                             ],
                           ),
+                          child: ElevatedButton.icon(
+                            onPressed: _startVoiceCall,
+                            icon: const Icon(Icons.call_rounded, size: 18),
+                            label: Text(
+                              'Start Voice Call',
+                              style: GoogleFonts.inter(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              shadowColor: Colors.transparent,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Tooltip(
+                          message: 'Switch to Text Chat',
+                          child: InkWell(
+                            onTap: () => setState(() => _selectedMode = 1),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: _cardBorder),
+                              ),
+                              child: const Icon(
+                                Icons.keyboard_alt_outlined,
+                                size: 19,
+                                color: _muted,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-                InkWell(
-                  onTap: () {
-                    if (!_callActive) {
-                      _startVoiceCall();
-                    }
-                    _submitPrompt('Maize prices this week and Fall Armyworm control tips');
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFDCFCE7)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
                       children: [
-                        const Icon(Icons.lightbulb_outline_rounded, size: 16, color: _green),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: RichText(
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            text: TextSpan(
-                              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF334155)),
-                              children: const [
-                                TextSpan(text: 'Try asking: '),
-                                TextSpan(
-                                  text: '"Maize prices this week" or "How to control Fall Armyworm?"',
-                                  style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w600),
-                                ),
-                              ],
+                        OutlinedButton.icon(
+                          onPressed: _toggleMute,
+                          icon: Icon(
+                            _isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                            size: 17,
+                          ),
+                          label: Text(_isMuted ? 'Unmute Mic' : 'Mute Mic'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _isMuted ? Colors.amber.shade800 : _dark,
+                            backgroundColor: _isMuted
+                                ? const Color(0xFFFEF3C7)
+                                : Colors.white,
+                            side: BorderSide(
+                              color: _isMuted ? Colors.amber.shade400 : _cardBorder,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _toggleSpeakerMute,
+                          icon: Icon(
+                            _speakerMuted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            size: 17,
+                          ),
+                          label: Text(_speakerMuted ? 'Speaker Off' : 'Speaker'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor:
+                                _speakerMuted ? Colors.amber.shade800 : _dark,
+                            backgroundColor: _speakerMuted
+                                ? const Color(0xFFFEF3C7)
+                                : Colors.white,
+                            side: BorderSide(
+                              color: _speakerMuted
+                                  ? Colors.amber.shade400
+                                  : _cardBorder,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                        if (_isSpeaking || _isThinking)
+                          ElevatedButton.icon(
+                            onPressed: _interruptAndListen,
+                            icon: const Icon(Icons.pan_tool_alt_rounded, size: 16),
+                            label: const Text('Interrupt'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _green,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          )
+                        else if (!_isListening && !_isMuted)
+                          ElevatedButton.icon(
+                            onPressed: _beginListening,
+                            icon: const Icon(Icons.mic_rounded, size: 17),
+                            label: const Text('Speak'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _green,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ElevatedButton.icon(
+                          onPressed: _endVoiceCall,
+                          icon: const Icon(Icons.call_end_rounded, size: 17),
+                          label: const Text('End Call'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFDC2626),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
                             ),
                           ),
                         ),
                       ],
                     ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () {
+              if (!_callActive) {
+                _startVoiceCall();
+              }
+              _submitPrompt('Maize prices this week and Fall Armyworm control tips');
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFDCFCE7)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.lightbulb_outline_rounded, size: 16, color: _green),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: RichText(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      text: TextSpan(
+                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF334155)),
+                        children: const [
+                          TextSpan(text: 'Try asking: '),
+                          TextSpan(
+                            text: '"Maize prices this week" or "How to control Fall Armyworm?"',
+                            style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -1280,8 +1539,9 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
   }
 
   Widget _buildLiveContextColumn(bool isMobile, LiveAiProvider liveAiState) {
-    final hasTranscript =
-        liveAiState.liveSummaries.isNotEmpty || liveAiState.streamingReply;
+    final isStreaming =
+        _isThinking || _streamingAgentText.isNotEmpty || liveAiState.streamingReply;
+    final hasTranscript = _turns.isNotEmpty || isStreaming;
 
     return Container(
       color: const Color(0xFFFAFAFA),
@@ -1304,9 +1564,9 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
                 ),
               ),
               const Spacer(),
-              if (liveAiState.streamingReply)
+              if (isStreaming)
                 Text(
-                  'Responding...',
+                  _isSpeaking ? 'Speaking...' : 'Thinking...',
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -1374,15 +1634,15 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
                 : ListView(
                     controller: _scrollCtrl,
                     children: [
-                      ...liveAiState.liveSummaries.reversed.map(
-                        _buildSummaryBubble,
-                      ),
-                      if (liveAiState.streamingReply)
+                      ..._turns.map(_buildTurnBubble),
+                      if (isStreaming)
                         _buildActiveStreamingBubble(
-                          liveAiState.currentReply,
-                          liveAiState.latestPrompt,
+                          _streamingAgentText.isNotEmpty
+                              ? _streamingAgentText
+                              : liveAiState.currentReply,
+                          '',
                         ),
-                      if (liveAiState.errorMessage != null)
+                      if (liveAiState.errorMessage != null && _turns.isEmpty)
                         _buildErrorMessageCard(liveAiState.errorMessage!),
                     ],
                   ),
@@ -1542,7 +1802,10 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
             controller: _scrollCtrl,
             padding: const EdgeInsets.all(16),
             children: [
-              if (liveAiState.liveSummaries.isEmpty &&
+              if (_turns.isEmpty &&
+                  !_isThinking &&
+                  _streamingAgentText.isEmpty &&
+                  liveAiState.liveSummaries.isEmpty &&
                   !liveAiState.streamingReply)
                 _buildWelcomeHeroCard(),
               if (liveAiState.events.isNotEmpty) ...[
@@ -1558,13 +1821,17 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
                 ...liveAiState.events.take(3).map(_buildEventTile),
                 const SizedBox(height: 16),
               ],
-              ...liveAiState.liveSummaries.reversed.map(_buildSummaryBubble),
-              if (liveAiState.streamingReply)
+              ..._turns.map(_buildTurnBubble),
+              if (_isThinking ||
+                  _streamingAgentText.isNotEmpty ||
+                  liveAiState.streamingReply)
                 _buildActiveStreamingBubble(
-                  liveAiState.currentReply,
-                  liveAiState.latestPrompt,
+                  _streamingAgentText.isNotEmpty
+                      ? _streamingAgentText
+                      : liveAiState.currentReply,
+                  '',
                 ),
-              if (liveAiState.errorMessage != null)
+              if (liveAiState.errorMessage != null && _turns.isEmpty)
                 _buildErrorMessageCard(liveAiState.errorMessage!),
             ],
           ),
@@ -1837,7 +2104,7 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Verdi AI',
+                      'Verdi (${_personaShortName()})',
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -1854,52 +2121,6 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
         ),
         const SizedBox(height: 12),
       ],
-    );
-  }
-
-  Widget _buildSummaryBubble(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            backgroundColor: _green.withValues(alpha: 0.15),
-            radius: 15,
-            child: const Icon(
-              Icons.psychology_rounded,
-              color: _green,
-              size: 17,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Verdi AI Response',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: _green,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  _buildMarkdownFormattedBody(text),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -2079,6 +2300,49 @@ class _AiCopilotPageState extends ConsumerState<AiCopilotPage>
     );
   }
 
+  Widget _buildTurnBubble(_VoiceTurn turn) {
+    if (turn.isUser) {
+      return _buildUserBubble(turn.text);
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, color: _green, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                turn.speaker,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _green,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _buildMarkdownFormattedBody(turn.text),
+        ],
+      ),
+    );
+  }
+
   Widget _buildErrorMessageCard(String error) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -2126,8 +2390,14 @@ class _HeroFeatureBadge extends StatelessWidget {
 
 class _VoiceWaveformPainter extends CustomPainter {
   final double progress;
+  final List<int> bars;
+  final bool isActive;
 
-  const _VoiceWaveformPainter({required this.progress});
+  const _VoiceWaveformPainter({
+    required this.progress,
+    this.bars = const [],
+    this.isActive = false,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2145,14 +2415,19 @@ class _VoiceWaveformPainter extends CustomPainter {
       if (distFromCenter < 0.25) continue;
 
       final fade = (1.0 - ((distFromCenter - 0.25) / 0.75)).clamp(0.15, 1.0);
-      final wave =
-          0.45 +
-          0.55 * (((i * 0.65 + progress * 6.28318).abs() % 3.14159) / 3.14159);
-      final barHeight = (size.height * 0.56) * fade * wave;
+      final double wave;
+      if (isActive && bars.length == barCount) {
+        wave = (bars[i] / 100.0).clamp(0.16, 1.0);
+      } else {
+        wave =
+            0.45 +
+            0.55 * (((i * 0.65 + progress * 6.28318).abs() % 3.14159) / 3.14159);
+      }
+      final barHeight = (size.height * (isActive ? 0.74 : 0.56)) * fade * wave;
 
       paint.color = const Color(
         0xFF22C55E,
-      ).withValues(alpha: 0.28 + 0.42 * fade);
+      ).withValues(alpha: (isActive ? 0.42 : 0.28) + 0.48 * fade);
       final x = i * barSpacing + barSpacing / 2;
       canvas.drawLine(
         Offset(x, centerY - barHeight / 2),
@@ -2164,5 +2439,7 @@ class _VoiceWaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _VoiceWaveformPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+      oldDelegate.progress != progress ||
+      oldDelegate.isActive != isActive ||
+      oldDelegate.bars != bars;
 }

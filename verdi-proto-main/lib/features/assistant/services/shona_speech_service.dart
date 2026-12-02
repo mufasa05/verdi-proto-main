@@ -137,11 +137,13 @@ class ShonaSpeechService {
   // Hands-Free VAD Speech Recognition (Silence Auto-Send)
   // ───────────────────────────────────────────────────────────────────────────
 
-  /// Starts listening to microphone audio with 1.8s silence VAD auto-submit.
+  /// Starts listening to microphone audio with configurable language & silence VAD auto-submit.
   void startListeningWithVad({
     required Function(String recognizedText) onResult,
     required Function() onAutoSubmit,
     required Function(bool isListening) onStatus,
+    String lang = 'en-US',
+    int vadDelayMs = 1800,
   }) {
     if (!kIsWeb) {
       debugPrint('Speech recognition requires Web Speech API');
@@ -170,27 +172,28 @@ class ShonaSpeechService {
         onStatus(false);
       });
 
+      final safeLang = lang.replaceAll("'", '');
+      final safeDelay = vadDelayMs.clamp(250, 5000);
+
       js_bridge.evalJs('''
         (function() {
           var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
           if (!SpeechRecognition) {
-            alert('Speech recognition is not supported in this browser. Please use Chrome.');
             return;
           }
           if (window._shonaRecognizer) {
-            try { window._shonaRecognizer.stop(); } catch(e){}
+            try { window._shonaRecognizer.abort(); } catch(e){}
           }
           window._shonaRecognizer = new SpeechRecognition();
           window._shonaRecognizer.continuous = true;
           window._shonaRecognizer.interimResults = true;
-          window._shonaRecognizer.lang = 'en-US';
+          window._shonaRecognizer.lang = '$safeLang';
 
           var vadTimer = null;
           var lastTranscript = '';
 
           window._shonaRecognizer.onresult = function(event) {
             if (window._isTtsSpeaking) {
-              console.log('Muting microphone during TTS speaker output...');
               return;
             }
 
@@ -204,16 +207,15 @@ class ShonaSpeechService {
                 window._onShonaSpeechResult(transcript);
               }
 
-              // Reset silence VAD timer (1.8 seconds of silence auto-submits)
               if (vadTimer) clearTimeout(vadTimer);
               vadTimer = setTimeout(function() {
                 if (window._shonaRecognizer) {
                   try { window._shonaRecognizer.stop(); } catch(e){}
                 }
-                if (!window._isTtsSpeaking && window._onShonaSpeechVadSubmit && lastTranscript.trim().length > 3) {
+                if (!window._isTtsSpeaking && window._onShonaSpeechVadSubmit && lastTranscript.trim().length > 2) {
                   window._onShonaSpeechVadSubmit();
                 }
-              }, 1800);
+              }, $safeDelay);
             }
           };
 

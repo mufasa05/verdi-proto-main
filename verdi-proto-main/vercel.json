@@ -9,7 +9,11 @@
       "handle": "filesystem"
     },
     {
-      "src": "/.*",
+      "src": "/api/voice-agent",
+      "dest": "/api/voice-agent.js"
+    },
+    {
+      "src": "/((?!api/).*)",
       "dest": "/index.html"
     }
   ],
