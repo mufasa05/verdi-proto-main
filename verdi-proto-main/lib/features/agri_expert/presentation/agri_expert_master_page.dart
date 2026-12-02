@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../core/enums/verdi_screen.dart';
 import '../../../state/app_state.dart';
 import '../../../state/chat_state.dart';
 import '../data/agri_expert_models.dart';
 import '../state/agri_expert_state.dart';
+
+String _maskNationalId(String nationalId) {
+  final trimmed = nationalId.trim();
+  if (trimmed.isEmpty) return '••••';
+  if (trimmed.length <= 7) {
+    final visible = trimmed.length > 4 ? trimmed.substring(trimmed.length - 4) : trimmed;
+    return '••••$visible';
+  }
+  return '••••${trimmed.substring(trimmed.length - 7)}';
+}
 
 class AgriExpertMasterPage extends ConsumerStatefulWidget {
   const AgriExpertMasterPage({super.key});
@@ -13,13 +24,23 @@ class AgriExpertMasterPage extends ConsumerStatefulWidget {
   ConsumerState<AgriExpertMasterPage> createState() => _AgriExpertMasterPageState();
 }
 
-class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> with SingleTickerProviderStateMixin {
+class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
+    final initialTab = ref.read(expertExtensionTabProvider).clamp(0, 3);
+    _tabController = TabController(length: 4, vsync: this, initialIndex: initialTab);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging && mounted) {
+        final current = ref.read(expertExtensionTabProvider);
+        if (current != _tabController.index) {
+          ref.read(expertExtensionTabProvider.notifier).state = _tabController.index;
+        }
+      }
+    });
   }
 
   @override
@@ -35,13 +56,23 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
     final expertState = ref.watch(agriExpertProvider);
     final profile = expertState.profile.copyWith(activePersona: persona);
 
+    ref.listen<int>(expertExtensionTabProvider, (previous, next) {
+      final target = next.clamp(0, 3);
+      if (_tabController.index != target) {
+        _tabController.animateTo(target);
+      }
+    });
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverToBoxAdapter(
-              child: _buildExpertHeader(context, profile, persona),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                child: ExpertCompactHeaderBanner(profile: profile, persona: persona),
+              ),
             ),
             SliverPersistentHeader(
               pinned: true,
@@ -49,36 +80,29 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
                 TabBar(
                   controller: _tabController,
                   isScrollable: true,
-                  labelColor: persona.color,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: const Color(0xFF0F766E),
                   unselectedLabelColor: const Color(0xFF64748B),
-                  indicatorColor: persona.color,
+                  indicatorColor: const Color(0xFF0F766E),
                   indicatorWeight: 3,
-                  labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                  labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13),
                   unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
-                  tabs: [
+                  tabs: const [
                     Tab(
-                      icon: const Icon(Icons.dashboard_outlined, size: 18),
-                      text: _getPersonaDeskTitle(persona),
+                      icon: Icon(Icons.dashboard_outlined, size: 18),
+                      text: 'Ward Operations & Sync',
                     ),
-                    const Tab(
-                      icon: Icon(Icons.campaign_outlined, size: 18),
-                      text: 'Advisory Market & Ads',
-                    ),
-                    const Tab(
-                      icon: Icon(Icons.videocam_outlined, size: 18),
-                      text: 'Consultations & GPS Visits',
-                    ),
-                    const Tab(
+                    Tab(
                       icon: Icon(Icons.biotech_outlined, size: 18),
-                      text: 'Diagnostics & GIS Rx Pad',
+                      text: 'Diagnostics & GIS Rx',
                     ),
-                    const Tab(
+                    Tab(
+                      icon: Icon(Icons.cell_tower, size: 18),
+                      text: 'Emergency Broadcaster',
+                    ),
+                    Tab(
                       icon: Icon(Icons.forum_outlined, size: 18),
-                      text: 'Community Hub & Q&A',
-                    ),
-                    const Tab(
-                      icon: Icon(Icons.account_balance_wallet_outlined, size: 18),
-                      text: 'Wallet & Invoicing',
+                      text: 'Community Q&A',
                     ),
                   ],
                 ),
@@ -89,250 +113,27 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
         body: TabBarView(
           controller: _tabController,
           children: [
-            _buildDivergentPersonaDesk(context, profile, persona, expertState),
-            _buildAdvisoryMarketingDesk(context, expertState),
-            _buildConsultationsTab(context, expertState),
+            _buildWardOperationsAndSyncTab(context, profile, persona, expertState),
             _buildDiagnosticAndRxTab(context, expertState),
+            _buildEmergencyBroadcasterTab(context, expertState),
             _buildCommunityAndKnowledgeTab(context, expertState),
-            _buildWalletAndMonetizationTab(context, expertState),
           ],
         ),
       ),
     );
   }
 
-  String _getPersonaDeskTitle(ExpertPersona persona) {
-    switch (persona) {
-      case ExpertPersona.independentConsultant:
-        return 'Private Practice CRM';
-      case ExpertPersona.governmentExtension:
-        return 'Agritex Extension Hub';
-      case ExpertPersona.companyAgronomist:
-        return 'Corporate Scheme Desk';
-    }
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // IMMUTABLE EXPERT HEADER WITH STATE ACCREDITATION
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildExpertHeader(BuildContext context, AgriExpertProfile profile, ExpertPersona persona) {
-    final isStateVerified = persona == ExpertPersona.governmentExtension || profile.isVerifiedByState;
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF0F172A),
-            persona.color.withOpacity(0.85),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 40, 24, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar with persona badge
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 36,
-                    backgroundColor: Colors.white.withOpacity(0.15),
-                    child: CircleAvatar(
-                      radius: 32,
-                      backgroundColor: Colors.white,
-                      child: Icon(persona.icon, size: 34, color: persona.color),
-                    ),
-                  ),
-                  if (isStateVerified)
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFD97706),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.verified, color: Colors.white, size: 16),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 18),
-
-              // Expert Details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            profile.fullName,
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (isStateVerified)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD97706),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(Icons.shield, color: Colors.white, size: 12),
-                                SizedBox(width: 4),
-                                Text(
-                                  'VERIFIED BY STATE',
-                                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${persona.badgeTitle} • ${profile.companyAffiliation}',
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on, color: Colors.white, size: 14),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            profile.operatingDistrict,
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // Locked Persona Badge & Inquiry Action
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white30),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.lock, color: Colors.white70, size: 12),
-                        const SizedBox(width: 6),
-                        Text(
-                          persona.label,
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    onTap: () => _showPersonaInquiryDialog(context, persona),
-                    child: const Text(
-                      'Request Change Inquiry',
-                      style: TextStyle(color: Colors.white70, fontSize: 10.5, decoration: TextDecoration.underline),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // KPI Stats row
-          Row(
-            children: [
-              _buildHeaderStat('Consults Conducted', '${profile.completedConsultations}', Icons.chat),
-              _buildHeaderStat('Satisfaction Score', '${profile.clientSatisfactionScore}%', Icons.star),
-              _buildHeaderStat('Experience', '${profile.yearsOfExperience} Yrs', Icons.military_tech),
-              if (persona == ExpertPersona.independentConsultant)
-                _buildHeaderStat('Hourly Advisory', '\$${profile.hourlyRateUsd.toStringAsFixed(0)}/hr', Icons.attach_money),
-              if (persona == ExpertPersona.governmentExtension)
-                _buildHeaderStat('Assigned Wards', 'Wards 4, 5, 7', Icons.map),
-              if (persona == ExpertPersona.companyAgronomist)
-                _buildHeaderStat('Outgrower Blocks', 'Delta Block #12', Icons.corporate_fare),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaderStat(String label, String value, IconData icon) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white24),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: Colors.white, size: 14),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // DIVERGENT PERSONA DESK
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildDivergentPersonaDesk(BuildContext context, AgriExpertProfile profile, ExpertPersona persona, AgriExpertState state) {
+  Widget _buildWardOperationsAndSyncTab(
+    BuildContext context,
+    AgriExpertProfile profile,
+    ExpertPersona persona,
+    AgriExpertState state,
+  ) {
     switch (persona) {
       case ExpertPersona.independentConsultant:
         return _buildIndependentConsultantDesk(context, state);
       case ExpertPersona.governmentExtension:
-        return _buildGovernmentExtensionDesk(context, state);
+        return _buildGovernmentWardOperationsDesk(context, state);
       case ExpertPersona.companyAgronomist:
         return _buildCorporateAgronomistDesk(context, state);
     }
@@ -438,67 +239,119 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
     );
   }
 
-  // 🏛️ 2. Government Extension Worker Desk
-  Widget _buildGovernmentExtensionDesk(BuildContext context, AgriExpertState state) {
+  // 🏛️ 2. Government Ward Operations & Offline Survey Sync Tab
+  Widget _buildGovernmentWardOperationsDesk(BuildContext context, AgriExpertState state) {
     final records = state.offlineRecords;
-    final alerts = state.extensionAlerts;
+    final unsynced = records.where((r) => !r.isSyncedToCloud).length;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // State Verified Government Hub Banner
+          // Consolidated Field Tools & Ministry Link Strip
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)]),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            child: Row(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
               children: [
-                const Icon(Icons.account_balance, color: Colors.white, size: 32),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text('Ministry of Lands, Agriculture, Fisheries & Rural Development', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                      SizedBox(height: 2),
-                      Text('Agritex Rural Extension & Geospatial M&E System', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Agritex Ward Operations & Field Telemetry',
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      'Wards 4, 5, 7 • Mazowe Corridor • Quick field & scouting modules',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    // Deep link to government overview
-                    ref.read(appStateProvider.notifier).setRole(UserRole.government);
-                  },
-                  icon: const Icon(Icons.open_in_new, size: 14),
-                  label: const Text('Open Ministry Hub'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF1E3A8A),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(11),
+                      icon: const Icon(Icons.agriculture_outlined, size: 15),
+                      label: const Text('Field Operations'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(10),
+                      icon: const Icon(Icons.flight_takeoff_outlined, size: 15),
+                      label: const Text('Drone Scouting'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.read(appStateProvider.notifier).setNavIndex(20),
+                      icon: const Icon(Icons.satellite_alt_outlined, size: 15),
+                      label: const Text('Satellite Analysis'),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () => ref.read(appStateProvider.notifier).setRole(UserRole.government),
+                      icon: const Icon(Icons.account_balance_outlined, size: 15),
+                      label: const Text('Open Ministry Hub'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F172A),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
 
-          // Offline inspection buffer
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Offline inspection buffer (Prominent)
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Rural Offline Field Survey Buffer', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Rural Offline Field Survey Buffer',
+                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                  ),
+                  Text(
+                    unsynced > 0
+                        ? '$unsynced offline ward records queued for Agritex national cloud'
+                        : 'All offline field inspection records synchronized',
+                    style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
               ElevatedButton.icon(
                 onPressed: state.isOfflineSyncing ? null : () => ref.read(agriExpertProvider.notifier).syncAllOfflineRecords(),
                 icon: state.isOfflineSyncing
                     ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.cloud_sync_outlined, size: 16),
                 label: Text(state.isOfflineSyncing ? 'Syncing...' : 'Sync to National Cloud'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
               ),
             ],
           ),
@@ -514,34 +367,96 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
             ...records.map((r) => Card(
               margin: const EdgeInsets.only(bottom: 10),
               color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: r.isSyncedToCloud ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
-                  child: Icon(r.isSyncedToCloud ? Icons.cloud_done : Icons.cloud_off, color: r.isSyncedToCloud ? const Color(0xFF059669) : const Color(0xFFD97706), size: 20),
+                  child: Icon(
+                    r.isSyncedToCloud ? Icons.cloud_done : Icons.cloud_off,
+                    color: r.isSyncedToCloud ? const Color(0xFF059669) : const Color(0xFFD97706),
+                    size: 20,
+                  ),
                 ),
                 title: Text('${r.farmerName} • ${r.cropType}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                subtitle: Text('National ID: ${r.farmerNationalId} • ${r.wardNumber}\nObservation: ${r.observedPest}', style: const TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
-                trailing: Text(r.recordedAt, style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                  'National ID: ${_maskNationalId(r.farmerNationalId)} • ${r.wardNumber}\nObservation: ${r.observedPest}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.w500),
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(r.recordedAt, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: r.isSyncedToCloud ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        r.isSyncedToCloud ? 'Synced' : 'Queued',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: r.isSyncedToCloud ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             )),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 20),
-
-          // Emergency Broadcast Dispatcher
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  // 📡 Dedicated Emergency Mass SMS & Voice Broadcaster Tab
+  Widget _buildEmergencyBroadcasterTab(BuildContext context, AgriExpertState state) {
+    final alerts = state.extensionAlerts;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Emergency Mass SMS & Voice Broadcaster', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Emergency Mass SMS & Voice Broadcaster',
+                    style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800, color: const Color(0xFF0F172A)),
+                  ),
+                  Text(
+                    'Dispatch ward-wide pest warnings, frost advisories & Shona voice-notes',
+                    style: GoogleFonts.inter(fontSize: 12.5, color: const Color(0xFF64748B)),
+                  ),
+                ],
+              ),
               ElevatedButton.icon(
                 onPressed: () => _showBroadcastDialog(context),
                 icon: const Icon(Icons.cell_tower, size: 16),
                 label: const Text('New Broadcast'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFD97706),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
           if (alerts.isEmpty)
             _buildEmptyStateCard(
@@ -553,11 +468,15 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
             ...alerts.map((a) => Card(
               margin: const EdgeInsets.only(bottom: 10),
               color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
               child: ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0xFFFEE2E2), child: Icon(Icons.warning_amber, color: Color(0xFFDC2626))),
-                title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                subtitle: Text('${a.targetWardDistrict} • Recipients: ${a.recipientFarmersCount} Farmers • Channel: ${a.channel}', style: const TextStyle(fontSize: 12, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
+                title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                subtitle: Text('${a.targetWardDistrict} • Recipients: ${a.recipientFarmersCount} Farmers • Channel: ${a.channel}', style: const TextStyle(fontSize: 12, color: Color(0xFF334155), fontWeight: FontWeight.w500)),
                 trailing: Text(a.sentAt, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155), fontWeight: FontWeight.bold)),
               ),
             )),
@@ -661,254 +580,7 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // TAB 2: ADVISORY SERVICE MARKETING & ADVERTS
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildAdvisoryMarketingDesk(BuildContext context, AgriExpertState state) {
-    final listings = state.serviceListings;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Advisory Service Listings & Farmer Advertising', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const Text('Market your specialized services directly to commercial and smallholder farmers', style: TextStyle(fontSize: 12.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
-                ],
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _showCreateServiceListingDialog(context),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Create Advert'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          if (listings.isEmpty)
-            _buildEmptyStateCard(
-              icon: Icons.campaign_outlined,
-              title: 'No Advertised Services Published',
-              description: 'Publish your soil testing, EUDR compliance, or drone survey packages to showcase on the Farmer Home screen and marketplace directory.',
-            )
-          else
-            ...listings.map((l) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 0,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: const Color(0xFF16A34A).withOpacity(0.12), shape: BoxShape.circle),
-                          child: const Icon(Icons.verified, color: Color(0xFF16A34A), size: 22),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(l.title, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold)),
-                                  ),
-                                  Text(
-                                    l.priceUsd > 0 ? '\$${l.priceUsd.toStringAsFixed(0)} ${l.pricingUnit}' : 'Free Extension Service',
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(l.description, style: const TextStyle(fontSize: 13, color: Color(0xFF334155), height: 1.35, fontWeight: FontWeight.w500)),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(6)),
-                                    child: Text(l.category, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(6)),
-                                    child: Text(l.deliveryMode, style: const TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
-                                  ),
-                                  const Spacer(),
-                                  ElevatedButton.icon(
-                                    onPressed: () {
-                                      final session = ConsultationSession(
-                                        id: 'CONS-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                                        farmerName: 'Kudakwashe Moyo',
-                                        farmName: 'Mazowe Citrus Plot',
-                                        districtLocation: l.locationDistrict,
-                                        cropOrLivestock: 'Commercial Crops',
-                                        type: ConsultationType.physicalFarmVisit,
-                                        scheduledDate: 'Tomorrow',
-                                        scheduledTimeSlot: '10:00 - 11:30',
-                                        feeUsd: l.priceUsd,
-                                        status: ConsultationStatus.scheduled,
-                                        summaryNotes: 'Booked advert: ${l.title}',
-                                      );
-                                      ref.read(agriExpertProvider.notifier).addConsultation(session);
-
-                                      // Open direct chat thread with post owner
-                                      ref.read(chatProvider.notifier).startOrGetThread(
-                                        '${l.expertName} (Agri-Expert)',
-                                        'Service: ${l.title}',
-                                        'Hello ${l.expertName}, I have booked your service: "${l.title}". I would like to consult on my farm.',
-                                        'Expert Advisory',
-                                      );
-
-                                      // Navigate to My Chats
-                                      ref.read(appStateProvider.notifier).setNavIndex(2);
-
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Booked ${l.title}! Opening direct chat with ${l.expertName}...')),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.chat_bubble_outline, size: 14),
-                                    label: const Text('Book & Chat', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF16A34A),
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            )),
-        ],
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // TAB 3: CONSULTATIONS & GPS VISITS
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildConsultationsTab(BuildContext context, AgriExpertState state) {
-    final consults = state.consultations;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Active & Scheduled Consultations', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800)),
-              ElevatedButton.icon(
-                onPressed: () => _showAddConsultationDialog(context),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Schedule Consult'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          if (consults.isEmpty)
-            _buildEmptyStateCard(
-              icon: Icons.videocam_outlined,
-              title: 'No Consultations Scheduled',
-              description: 'When farmers request remote video tele-agronomy sessions or physical farm visits, they will show up in your calendar here.',
-            )
-          else
-            ...consults.map((c) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: const Color(0xFF3B82F6).withOpacity(0.12),
-                          child: Icon(c.type.icon, color: const Color(0xFF2563EB), size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(c.farmerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                              Text('${c.farmName} • ${c.districtLocation}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155), fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: c.status.color.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
-                          child: Text(c.status.label, style: TextStyle(color: c.status.color, fontWeight: FontWeight.bold, fontSize: 12)),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Target: ${c.cropOrLivestock}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                        Text('${c.scheduledDate} (${c.scheduledTimeSlot})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Notes: ${c.summaryNotes}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
-                    if (c.status == ConsultationStatus.scheduled) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              ref.read(agriExpertProvider.notifier).completeConsultation(c.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Consultation completed! Fee credited to wallet.')),
-                              );
-                            },
-                            icon: const Icon(Icons.check_circle_outline, size: 16),
-                            label: const Text('Complete & Sign'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            )),
-        ],
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // TAB 4: DIAGNOSTICS & GIS RX PAD
+  // TAB 2: DIAGNOSTICS & GIS RX PAD
   // ───────────────────────────────────────────────────────────────────────────
   Widget _buildDiagnosticAndRxTab(BuildContext context, AgriExpertState state) {
     final cases = state.diagnosticCases;
@@ -1109,227 +781,8 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // TAB 6: WALLET & MONETIZATION
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildWalletAndMonetizationTab(BuildContext context, AgriExpertState state) {
-    final profile = state.profile;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Available Advisory Escrow Balance', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 6),
-                    Text('\$${profile.walletBalanceUsd.toStringAsFixed(2)}', style: GoogleFonts.inter(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-                  ],
-                ),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Instant Cashout requested to EcoCash / USD Nostro!')),
-                    );
-                  },
-                  icon: const Icon(Icons.account_balance_wallet, size: 16),
-                  label: const Text('Instant Cashout'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text('Advisory Pricing Rates', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Card(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.timer_outlined, color: Color(0xFF16A34A)),
-                  title: const Text('Hourly Remote Consultation'),
-                  trailing: Text('\$${profile.hourlyRateUsd.toStringAsFixed(2)} / hr', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.location_on_outlined, color: Color(0xFF3B82F6)),
-                  title: const Text('Physical Farm Inspection Visit'),
-                  trailing: Text('\$${profile.farmVisitRateUsd.toStringAsFixed(2)} / visit', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.calendar_month_outlined, color: Color(0xFF8B5CF6)),
-                  title: const Text('Monthly Precision Agronomy Retainer'),
-                  trailing: Text('\$${profile.monthlyRetainerRateUsd.toStringAsFixed(2)} / mo', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
   // DIALOGS & ACTION MODALS
   // ───────────────────────────────────────────────────────────────────────────
-  void _showPersonaInquiryDialog(BuildContext context, ExpertPersona currentPersona) {
-    final reasonCtrl = TextEditingController();
-    final refCtrl = TextEditingController();
-    ExpertPersona requested = ExpertPersona.governmentExtension;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Row(
-            children: const [
-              Icon(Icons.assignment_ind_outlined, color: Color(0xFFD97706)),
-              SizedBox(width: 8),
-              Text('Persona Change Inquiry', style: TextStyle(fontSize: 17)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Current Persona: ${currentPersona.label}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              const SizedBox(height: 12),
-              const Text('Requested Classification:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<ExpertPersona>(
-                value: requested,
-                items: ExpertPersona.values.where((p) => p != currentPersona).map((p) {
-                  return DropdownMenuItem(value: p, child: Text(p.label));
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) setDialogState(() => requested = val);
-                },
-                decoration: const InputDecoration(border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: refCtrl,
-                decoration: const InputDecoration(labelText: 'Accreditation / Agritex ID Ref', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Justification / Reason for Transfer', border: OutlineInputBorder()),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () {
-                final inquiry = PersonaChangeInquiry(
-                  id: 'INQ-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                  expertId: 'EXP-01',
-                  expertName: 'Dr. Nyasha Sibanda',
-                  currentPersona: currentPersona,
-                  requestedPersona: requested,
-                  justification: reasonCtrl.text.trim(),
-                  accreditationRef: refCtrl.text.trim(),
-                  submittedAt: 'Just now',
-                );
-                ref.read(agriExpertProvider.notifier).submitPersonaChangeInquiry(inquiry);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Inquiry submitted! Our verification board will review your credentials within 24-48 hours.')),
-                );
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), foregroundColor: Colors.white),
-              child: const Text('Submit Inquiry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showCreateServiceListingDialog(BuildContext context) {
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    String category = 'Soil Science & Fertility';
-    String mode = 'On-Site Field Visit';
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Publish Advisory Service Listing'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Service Title', hintText: 'e.g. Complete Soil Assay & Lime Blending'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description', hintText: 'Outline what the farmer receives...'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Price in USD (0 for Free Extension)', prefixText: '\$ '),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () {
-                final price = double.tryParse(priceCtrl.text.trim()) ?? 0.0;
-                final listing = AdvisoryServiceListing(
-                  id: 'SRV-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                  expertId: 'EXP-01',
-                  expertName: 'Dr. Nyasha Sibanda',
-                  expertPersona: ref.read(appStateProvider).expertPersona,
-                  title: titleCtrl.text.trim().isNotEmpty ? titleCtrl.text.trim() : 'Custom Agronomy Service',
-                  description: descCtrl.text.trim().isNotEmpty ? descCtrl.text.trim() : 'Specialized precision farming advisory.',
-                  category: category,
-                  priceUsd: price,
-                  pricingUnit: price == 0 ? 'Free Service' : '/ visit',
-                  deliveryMode: mode,
-                  locationDistrict: 'Mashonaland & Harare',
-                  createdAt: 'Today',
-                );
-                ref.read(agriExpertProvider.notifier).addServiceListing(listing);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Advisory advert published to Farmer Marketplace! 📢')),
-                );
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
-              child: const Text('Publish Advert'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showCreateCommunityPostDialog(BuildContext context) {
     final titleCtrl = TextEditingController();
     final contentCtrl = TextEditingController();
@@ -1473,53 +926,6 @@ class _AgriExpertMasterPageState extends ConsumerState<AgriExpertMasterPage> wit
     );
   }
 
-  void _showAddConsultationDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final farmCtrl = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Schedule New Consultation'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Farmer Name')),
-            const SizedBox(height: 10),
-            TextField(controller: farmCtrl, decoration: const InputDecoration(labelText: 'Farm Location')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              final session = ConsultationSession(
-                id: 'CONS-${DateTime.now().millisecondsSinceEpoch % 1000}',
-                farmerName: nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : 'Farmer T. Hove',
-                farmName: farmCtrl.text.trim().isNotEmpty ? farmCtrl.text.trim() : 'Mazowe Farm',
-                districtLocation: 'Mazowe District',
-                cropOrLivestock: 'Maize & Horticulture',
-                type: ConsultationType.videoCall,
-                scheduledDate: 'Today',
-                scheduledTimeSlot: '15:00 - 15:45',
-                feeUsd: 45.0,
-                status: ConsultationStatus.scheduled,
-                summaryNotes: 'Scheduled remote diagnostic assessment.',
-              );
-              ref.read(agriExpertProvider.notifier).addConsultation(session);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Consultation booked in calendar!')),
-              );
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
-            child: const Text('Schedule'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showIssuePrescriptionDialog(BuildContext context) {
     final farmerCtrl = TextEditingController();
     final cropCtrl = TextEditingController();
@@ -1620,4 +1026,645 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
     return false;
   }
+}
+
+/// Sleek compact single-line green/navy Agritex Officer banner + compact KPI pills
+class ExpertCompactHeaderBanner extends ConsumerWidget {
+  final AgriExpertProfile profile;
+  final ExpertPersona persona;
+
+  const ExpertCompactHeaderBanner({
+    super.key,
+    required this.profile,
+    required this.persona,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isNarrow = MediaQuery.of(context).size.width < 680;
+    final officerName = profile.fullName.split('(').first.trim();
+
+    final askVerdiButton = Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      elevation: 1,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => ref
+            .read(appStateProvider.notifier)
+            .setNavIndex(VerdiScreen.aiCopilot.pageIndex),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isNarrow ? 12 : 16,
+            vertical: isNarrow ? 7 : 9,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.auto_awesome, color: Color(0xFF16A34A), size: 15),
+              const SizedBox(width: 6),
+              Text(
+                'Ask Verdi AI',
+                style: GoogleFonts.inter(
+                  color: const Color(0xFF0F172A),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrow ? 14 : 20,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF0F766E)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.verified_user_rounded, color: Color(0xFF4ADE80), size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '$officerName • Chief Agronomist',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: isNarrow ? 14 : 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Wards 4, 5, 7 • Mazowe Corridor',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              askVerdiButton,
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _kpiPill(Icons.chat_bubble_outline, '${profile.completedConsultations} Consults'),
+              _kpiPill(Icons.star_outline_rounded, '${profile.clientSatisfactionScore}% Satisfaction'),
+              _kpiPill(Icons.military_tech_outlined, '${profile.yearsOfExperience} Yrs Experience'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kpiPill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: const Color(0xFF86EFAC)),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dedicated full-width Consultations & GPS Visits screen for Top Nav Bar
+class AgriExpertConsultationsPage extends ConsumerWidget {
+  const AgriExpertConsultationsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appState = ref.watch(appStateProvider);
+    final expertState = ref.watch(agriExpertProvider);
+    final persona = appState.expertPersona;
+    final profile = expertState.profile.copyWith(activePersona: persona);
+    final consults = expertState.consultations;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExpertCompactHeaderBanner(profile: profile, persona: persona),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Farmer Consultations & GPS Farm Visits',
+                        style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        '${consults.where((c) => c.status == ConsultationStatus.scheduled).length} active consultations awaiting officer response or sign-off',
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _showScheduleDialog(context, ref),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Schedule Consult'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (consults.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(32),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.videocam_outlined, size: 40, color: Color(0xFF94A3B8)),
+                      const SizedBox(height: 10),
+                      Text(
+                        'No Consultations Scheduled',
+                        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ...consults.map((c) => Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  color: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                              child: Icon(c.type.icon, color: const Color(0xFF16A34A), size: 20),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(c.farmerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                  Text('${c.farmName} • ${c.districtLocation}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), fontWeight: FontWeight.w500)),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: c.status.color.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                c.status.label,
+                                style: TextStyle(color: c.status.color, fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 22),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            Text('Crop / Livestock: ${c.cropOrLivestock}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Text('${c.scheduledDate} (${c.scheduledTimeSlot})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Field Notes: ${c.summaryNotes}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155))),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                ref.read(chatProvider.notifier).startOrGetThread(
+                                  c.farmerName,
+                                  '${c.farmName} • Agritex Advisory',
+                                  'Hello ${c.farmerName}, Dr. Nyasha Sibanda following up regarding ${c.cropOrLivestock}.',
+                                  'Expert Advisory',
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Advisory message sent to ${c.farmerName}')),
+                                );
+                              },
+                              icon: const Icon(Icons.chat_bubble_outline, size: 15),
+                              label: const Text('Reply to Farmer'),
+                            ),
+                            if (c.status == ConsultationStatus.scheduled)
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  ref.read(agriExpertProvider.notifier).completeConsultation(c.id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      backgroundColor: Color(0xFF16A34A),
+                                      content: Text('Consultation signed & completed.'),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.check_circle_outline, size: 15),
+                                label: const Text('Complete & Sign'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  foregroundColor: Colors.white,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showScheduleDialog(BuildContext context, WidgetRef ref) {
+    final nameCtrl = TextEditingController();
+    final farmCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Schedule New Consultation'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Farmer Name')),
+            const SizedBox(height: 10),
+            TextField(controller: farmCtrl, decoration: const InputDecoration(labelText: 'Farm Location / Ward')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              final session = ConsultationSession(
+                id: 'CONS-${DateTime.now().millisecondsSinceEpoch % 1000}',
+                farmerName: nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : 'Farmer T. Hove',
+                farmName: farmCtrl.text.trim().isNotEmpty ? farmCtrl.text.trim() : 'Mazowe Ward 4',
+                districtLocation: 'Mazowe District',
+                cropOrLivestock: 'Maize & Horticulture',
+                type: ConsultationType.videoCall,
+                scheduledDate: 'Today',
+                scheduledTimeSlot: '15:00 - 15:45',
+                feeUsd: 0.0,
+                status: ConsultationStatus.scheduled,
+                summaryNotes: 'Scheduled Agritex ward diagnostic visit.',
+              );
+              ref.read(agriExpertProvider.notifier).addConsultation(session);
+              Navigator.pop(ctx);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+            child: const Text('Schedule'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Top-Right Profile Modal: Officer Credentials (Verified by State + Request Role Change)
+void showExpertCredentialsDialog(BuildContext context, WidgetRef ref) {
+  final state = ref.read(agriExpertProvider);
+  final persona = ref.read(appStateProvider).expertPersona;
+  final profile = state.profile.copyWith(activePersona: persona);
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Officer Credentials',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.shield, color: Color(0xFFD97706)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'VERIFIED BY STATE • ${profile.agritexOfficerId}',
+                            style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 12.5, color: const Color(0xFF15803D)),
+                          ),
+                          Text(
+                            '${profile.fullName} • ${persona.label}',
+                            style: GoogleFonts.inter(fontSize: 11.5, color: const Color(0xFF334155)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...profile.credentials.map(
+                (cred) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.badge_outlined, color: Color(0xFF16A34A)),
+                  title: Text(cred.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  subtitle: Text('${cred.institution} • ${cred.credentialId} (${cred.yearAwarded})', style: const TextStyle(fontSize: 11.5)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            _showRoleChangeInquiryModal(context, ref, persona);
+          },
+          child: const Text('Request Role Change'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showRoleChangeInquiryModal(BuildContext context, WidgetRef ref, ExpertPersona currentPersona) {
+  final reasonCtrl = TextEditingController();
+  final refCtrl = TextEditingController();
+  ExpertPersona requested = ExpertPersona.values.firstWhere((p) => p != currentPersona);
+
+  showDialog(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('Request Role / Classification Change'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Current Classification: ${currentPersona.label}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<ExpertPersona>(
+              value: requested,
+              items: ExpertPersona.values.where((p) => p != currentPersona).map((p) {
+                return DropdownMenuItem(value: p, child: Text(p.label));
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) setDialogState(() => requested = val);
+              },
+              decoration: const InputDecoration(labelText: 'Requested Role', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: refCtrl,
+              decoration: const InputDecoration(labelText: 'Accreditation / Agritex ID Ref', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Justification', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              final inquiry = PersonaChangeInquiry(
+                id: 'INQ-${DateTime.now().millisecondsSinceEpoch % 1000}',
+                expertId: 'EXP-01',
+                expertName: 'Dr. Nyasha Sibanda',
+                currentPersona: currentPersona,
+                requestedPersona: requested,
+                justification: reasonCtrl.text.trim(),
+                accreditationRef: refCtrl.text.trim(),
+                submittedAt: 'Just now',
+              );
+              ref.read(agriExpertProvider.notifier).submitPersonaChangeInquiry(inquiry);
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Role change request submitted for verification.')),
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), foregroundColor: Colors.white),
+            child: const Text('Submit Request'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Top-Right Profile Modal: Private Advisory & Wallet Settings
+void showExpertPrivateAdvisoryWalletDialog(BuildContext context, WidgetRef ref) {
+  final state = ref.read(agriExpertProvider);
+  final profile = state.profile;
+  final listings = state.serviceListings;
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF16A34A)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Private Advisory & Wallet Settings',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF0F172A), Color(0xFF1E293B)]),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Advisory Escrow Balance', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+                        Text(
+                          '\$${profile.walletBalanceUsd.toStringAsFixed(2)}',
+                          style: GoogleFonts.inter(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Cashout requested to EcoCash / USD Nostro.')),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+                      child: const Text('Cashout'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('Private Consultation Rates', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              const SizedBox(height: 6),
+              Text('• Remote Consultation: \$${profile.hourlyRateUsd.toStringAsFixed(0)} / hr', style: const TextStyle(fontSize: 12.5)),
+              Text('• Physical Farm Visit: \$${profile.farmVisitRateUsd.toStringAsFixed(0)} / visit', style: const TextStyle(fontSize: 12.5)),
+              Text('• Monthly Retainer: \$${profile.monthlyRetainerRateUsd.toStringAsFixed(0)} / mo', style: const TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 14),
+              Text('Published Advisory Listings (${listings.length})', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              const SizedBox(height: 6),
+              if (listings.isEmpty)
+                const Text('No private advisory adverts published yet.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B)))
+              else
+                ...listings.take(3).map(
+                  (l) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.campaign_outlined, size: 18, color: Color(0xFF16A34A)),
+                    title: Text(l.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                    subtitle: Text(l.priceUsd > 0 ? '\$${l.priceUsd.toStringAsFixed(0)} ${l.pricingUnit}' : 'Free Extension Service', style: const TextStyle(fontSize: 11.5)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx),
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
 }

@@ -87,6 +87,17 @@ class _InsightCard extends ConsumerWidget {
             return;
           }
         }
+        if (role == UserRole.expert) {
+          if (data.action == 'Open Broadcaster') {
+            ref.read(expertExtensionTabProvider.notifier).state = 2;
+          } else if (data.action == 'Open Diagnostics') {
+            ref.read(expertExtensionTabProvider.notifier).state = 1;
+          } else {
+            ref.read(expertExtensionTabProvider.notifier).state = 0;
+          }
+          ref.read(appStateProvider.notifier).setNavIndex(29);
+          return;
+        }
         ref.read(appStateProvider.notifier).setNavIndex(data.targetScreen.pageIndex);
       },
       borderRadius: BorderRadius.circular(16),

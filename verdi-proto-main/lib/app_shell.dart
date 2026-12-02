@@ -39,7 +39,9 @@ import 'features/weather/presentation/weather_provider.dart';
 import 'features/news/presentation/news_page.dart';
 import 'features/processing/presentation/value_adder_processing_page.dart';
 import 'features/assistant/presentation/widgets/global_voice_agent_overlay.dart';
+import 'features/agri_expert/data/agri_expert_models.dart';
 import 'features/agri_expert/presentation/agri_expert_master_page.dart';
+import 'features/agri_expert/state/agri_expert_state.dart';
 import 'features/community/presentation/agri_community_page.dart';
 import 'core/enums/verdi_screen.dart';
 import 'state/app_state.dart';
@@ -103,12 +105,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isDesktop = width >= 900;
     final isGovernment = state.role == UserRole.government;
     final isBuyerRole = state.role == UserRole.buyer;
+    final isExpertRole = state.role == UserRole.expert;
     final homeIndex = isGovernment ? 18 : 0;
 
     final pages = [
       isGovernment ? const GovernmentPage() : const HomePage(), // index 0: Home (Ministry uses Ministry Command)
       const MarketplacePage(), // index 1: Marketplace
-      const ChatsPage(), // index 2: My Chats (Direct Stakeholder Messaging)
+      isExpertRole ? const AgriExpertConsultationsPage() : const ChatsPage(), // index 2: My Chats / Expert Consultations
       const AnalyticsPage(), // index 3: Analytics
       isBuyerRole ? const BuyerOrdersEscrowHub() : const OrdersPage(), // index 4: Orders (& Escrow for Buyer)
       const VerdiLogisticsMasterPage(), // index 5: Verdi Logistics Carrier OS
@@ -188,7 +191,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           final isTransporter = state.role == UserRole.transporter;
           final isConsumer = state.role == UserRole.consumer;
           final isBuyer = state.role == UserRole.buyer;
-          final hasCleanShell = isFarmer || isTransporter || isConsumer || isBuyer;
+          final isExpert = state.role == UserRole.expert;
+          final hasCleanShell =
+              isFarmer || isTransporter || isConsumer || isBuyer || isExpert;
 
           if (isDesktop) {
             if (hasCleanShell) {
@@ -209,6 +214,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                           _buildTransporterTopBar(context, safeNavIndex, alertCount, isDark)
                         else if (isBuyer)
                           _buildBuyerTopBar(context, safeNavIndex, alertCount, isDark)
+                        else if (isExpert)
+                          _buildExpertTopBar(context, safeNavIndex, alertCount, isDark)
                         else
                           _buildConsumerTopBar(context, safeNavIndex, alertCount, isDark),
                         Expanded(
@@ -327,6 +334,11 @@ class _AppShellState extends ConsumerState<AppShell> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _buildBuyerProfileMenu(context, isDark),
+                      )
+                    else if (isExpert)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _buildExpertProfileMenu(context, isDark),
                       )
                     else ...[
                       if (state.navIndex != homeIndex && !(isGovernment && state.navIndex == 0))
@@ -509,30 +521,72 @@ class _AppShellState extends ConsumerState<AppShell> {
                                             _navigateTo(2);
                                           }
                                         },
-                                        destinations: const [
-                                          NavigationDestination(
+                                        destinations: [
+                                          const NavigationDestination(
                                             icon: Icon(Icons.home_outlined),
                                             selectedIcon: Icon(Icons.home_rounded),
                                             label: 'Home',
                                           ),
-                                          NavigationDestination(
+                                          const NavigationDestination(
                                             icon: Icon(Icons.business_center_outlined),
                                             selectedIcon: Icon(Icons.business_center_rounded),
                                             label: 'Sourcing',
                                           ),
-                                          NavigationDestination(
+                                          const NavigationDestination(
                                             icon: Icon(Icons.receipt_long_outlined),
                                             selectedIcon: Icon(Icons.receipt_long_rounded),
                                             label: 'Orders',
                                           ),
-                                          NavigationDestination(
+                                          const NavigationDestination(
                                             icon: Icon(Icons.chat_bubble_outline),
                                             selectedIcon: Icon(Icons.chat_bubble_rounded),
                                             label: 'Chats',
                                           ),
                                         ],
                                       )
-                                    : NavigationBar(
+                                    : (isExpert
+                                        ? NavigationBar(
+                                            selectedIndex: safeNavIndex == 29
+                                                ? 1
+                                                : (safeNavIndex == 2 ? 2 : 0),
+                                            onDestinationSelected: (destIdx) {
+                                              if (destIdx == 0) {
+                                                _navigateTo(0);
+                                              } else if (destIdx == 1) {
+                                                _navigateTo(29);
+                                              } else {
+                                                _navigateTo(2);
+                                              }
+                                            },
+                                            destinations: [
+                                              const NavigationDestination(
+                                                icon: Icon(Icons.home_outlined),
+                                                selectedIcon: Icon(Icons.home_rounded),
+                                                label: 'Home',
+                                              ),
+                                              const NavigationDestination(
+                                                icon: Icon(Icons.hub_outlined),
+                                                selectedIcon: Icon(Icons.hub_rounded),
+                                                label: 'Extension Hub',
+                                              ),
+                                              NavigationDestination(
+                                                icon: Badge(
+                                                  isLabelVisible: ref
+                                                      .watch(agriExpertProvider)
+                                                      .consultations
+                                                      .where((c) => c.status == ConsultationStatus.scheduled)
+                                                      .isNotEmpty,
+                                                  label: Text(
+                                                    '${ref.watch(agriExpertProvider).consultations.where((c) => c.status == ConsultationStatus.scheduled).length}',
+                                                  ),
+                                                  child: const Icon(Icons.assignment_ind_outlined),
+                                                ),
+                                                selectedIcon: const Icon(Icons.assignment_ind_rounded),
+                                                label: 'Consultations',
+                                              ),
+                                            ],
+                                          )
+                                        : NavigationBar(
                         selectedIndex: _getBottomBarIndex(state.navIndex, defaultRoleScreenIndex),
                         onDestinationSelected: (destIdx) {
                           if (destIdx == 0) {
@@ -574,7 +628,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                             label: 'Modules',
                           ),
                         ],
-                      ))))),
+                      )))))),
               ),
             ),
           );
@@ -1913,6 +1967,254 @@ class _AppShellState extends ConsumerState<AppShell> {
               const SizedBox(width: 10),
               Text(
                 'Offline Demo Mode: ${isDemo ? "ON" : "OFF"}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'support',
+          child: Row(
+            children: [
+              Icon(Icons.help_outline_rounded, size: 18, color: Color(0xFF475569)),
+              SizedBox(width: 10),
+              Text('Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        _signOutMenuItem(),
+      ],
+      child: _buildProfileAvatarChip(initials, isDark),
+    );
+  }
+
+  Widget _buildExpertTopBar(
+    BuildContext context,
+    int safeNavIndex,
+    int alertCount,
+    bool isDark,
+  ) {
+    final bgColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final pendingConsults = ref
+        .watch(agriExpertProvider)
+        .consultations
+        .where((c) => c.status == ConsultationStatus.scheduled)
+        .length;
+    final isHome = safeNavIndex == 0;
+    final isExtensionHub = safeNavIndex == 29;
+    final isConsultations = safeNavIndex == 2;
+
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 1)),
+      ),
+      child: Row(
+        children: [
+          _buildConsoleBrandBadge(
+            badgeLabel: 'Agritex Console',
+            textColor: textColor,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 24),
+          _farmerNavTab(
+            label: 'Home',
+            icon: Icons.home_rounded,
+            isSelected: isHome,
+            isDark: isDark,
+            onTap: () => _navigateTo(0),
+          ),
+          const SizedBox(width: 8),
+          _farmerNavTab(
+            label: 'Extension Hub',
+            icon: Icons.hub_rounded,
+            isSelected: isExtensionHub,
+            isDark: isDark,
+            onTap: () {
+              ref.read(expertExtensionTabProvider.notifier).state = 0;
+              _navigateTo(29);
+            },
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => _navigateTo(2),
+            borderRadius: BorderRadius.circular(10),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isConsultations
+                    ? const Color(0xFF16A34A).withValues(alpha: 0.12)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: isConsultations
+                    ? Border.all(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.35),
+                      )
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.assignment_ind_rounded,
+                    size: 16,
+                    color: isConsultations
+                        ? const Color(0xFF16A34A)
+                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Consultations',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: isConsultations ? FontWeight.w700 : FontWeight.w600,
+                      color: isConsultations
+                          ? (isDark ? Colors.white : const Color(0xFF15803D))
+                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                    ),
+                  ),
+                  if (pendingConsults > 0) ...[
+                    const SizedBox(width: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$pendingConsults',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (!isHome && !isExtensionHub && !isConsultations) ...[
+            const SizedBox(width: 12),
+            TextButton.icon(
+              onPressed: _goBack,
+              icon: const Icon(Icons.arrow_back_rounded, size: 16),
+              label: const Text('Back'),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+              ),
+            ),
+          ],
+          const Spacer(),
+          _buildAlertsBell(alertCount, isDark),
+          const SizedBox(width: 10),
+          _buildExpertProfileMenu(context, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpertProfileMenu(BuildContext context, bool isDark) {
+    final authState = ref.watch(authStateProvider);
+    final isDemo = ref.watch(isDemoModeProvider);
+    final expertProfile = ref.watch(agriExpertProvider).profile;
+    final user = authState.user;
+    final officerName = expertProfile.fullName.isNotEmpty
+        ? expertProfile.fullName.split('(').first.trim()
+        : (user?.fullName ?? 'Dr. Nyasha Sibanda');
+    final userEmail = user?.email ?? 'agritex@verdi.co';
+    final initials = _profileInitials(officerName, fallback: 'NS');
+
+    return PopupMenuButton<String>(
+      tooltip: 'Officer Profile & Settings',
+      offset: const Offset(0, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (value) {
+        if (value == 'credentials') {
+          showExpertCredentialsDialog(context, ref);
+        } else if (value == 'advisory_wallet') {
+          showExpertPrivateAdvisoryWalletDialog(context, ref);
+        } else if (value == 'demo') {
+          ref.read(appStateProvider.notifier).toggleDemoMode();
+        } else if (value == 'support') {
+          _showRoleSupportDialog(
+            context,
+            title: 'Agritex Field Extension Support',
+            subtitle:
+                'Need assistance with offline ward surveys, GIS prescription approvals, or emergency broadcasts?',
+          );
+        } else if (value == 'signout') {
+          ref.read(authStateProvider.notifier).signOut();
+        }
+      },
+      itemBuilder: (ctx) => [
+        _buildProfileHeaderItem(
+          initials: initials,
+          userName: officerName,
+          roleSubtitle: 'Chief Agronomist • $userEmail',
+          isDemo: isDemo,
+          isDark: isDark,
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'credentials',
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_outlined, size: 18, color: Color(0xFFD97706)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Officer Credentials',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Verified by State • Request Role Change',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuItem<String>(
+          value: 'advisory_wallet',
+          child: Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, size: 18, color: Color(0xFF0F766E)),
+              SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'Private Advisory & Wallet Settings',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'demo',
+          child: Row(
+            children: [
+              Icon(
+                isDemo ? Icons.toggle_on_rounded : Icons.toggle_off_outlined,
+                size: 20,
+                color: isDemo ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Offline Demo Toggle: ${isDemo ? "ON" : "OFF"}',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ],

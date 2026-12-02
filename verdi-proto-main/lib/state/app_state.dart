@@ -301,7 +301,7 @@ class AppStateNotifier extends StateNotifier<AppState> {
         initialNav = 23; // Admin Command Center
         break;
       case UserRole.expert:
-        initialNav = 29; // Agri-Expert Master Console
+        initialNav = 0; // Agritex / Agri-Expert Home landing brief
         break;
       case UserRole.government:
         initialNav = 18; // Government Overview / Agritex M&E
@@ -377,3 +377,8 @@ final buyerTradeSourcingTabProvider = StateProvider<int>((ref) => 0);
 /// Active sub-tab inside Commercial Buyer (B2B) Orders & Escrow Hub:
 /// 0 = Order Operations, 1 = Escrow Status, 2 = EUDR Batch Traceability
 final buyerOrdersEscrowTabProvider = StateProvider<int>((ref) => 0);
+
+/// Active sub-tab inside Agri-Expert Extension Hub:
+/// 0 = Ward Operations & Sync, 1 = Diagnostics & GIS Rx,
+/// 2 = Emergency Broadcaster, 3 = Community Q&A
+final expertExtensionTabProvider = StateProvider<int>((ref) => 0);

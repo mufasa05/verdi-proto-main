@@ -13,6 +13,8 @@ import '../../admin/presentation/admin_system_health_page.dart';
 import '../../logistics/data/agri_logistics_models.dart';
 import '../../logistics/presentation/transporter_telemetry_page.dart';
 import '../../logistics/state/agri_logistics_state.dart';
+import '../../agri_expert/data/agri_expert_models.dart';
+import '../../agri_expert/state/agri_expert_state.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_insight_strip.dart';
 import '../../government/presentation/government_page.dart';
@@ -127,13 +129,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                     const SizedBox(height: 8),
                   ],
 
+                  if (role == UserRole.expert) ...[
+                    _buildExpertExtensionCta(ref),
+                    const SizedBox(height: 8),
+                  ],
+
                   // ───────────────────────────────────────────────────────────
                   // OTHER ROLES (Quick Actions & Platform Summary Drawers)
                   // ───────────────────────────────────────────────────────────
                   if (role != UserRole.farmer &&
                       role != UserRole.transporter &&
                       role != UserRole.consumer &&
-                      role != UserRole.buyer) ...[
+                      role != UserRole.buyer &&
+                      role != UserRole.expert) ...[
                     // SECTION 2: QUICK ACTIONS (2x2 Grid - Role Specific)
                     _buildSectionTitle(
                       'QUICK ACTIONS',
@@ -793,6 +801,92 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  Widget _buildExpertExtensionCta(WidgetRef ref) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF16A34A), Color(0xFF0F766E)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            ref.read(expertExtensionTabProvider.notifier).state = 0;
+            ref.read(appStateProvider.notifier).setNavIndex(29);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.agriculture_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Open Agritex Extension Hub',
+                        style: GoogleFonts.inter(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Manage Ward Operations, Offline Surveys, GIS Rx & Emergency Broadcasts',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: Color(0xFF16A34A),
+                    size: 18,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMarketPulseContent(WidgetRef ref) {
     return Column(
       children: [
@@ -1118,38 +1212,43 @@ class _PriorityQueueSection extends ConsumerWidget {
     }
 
     if (role == UserRole.expert) {
+      final expertState = ref.watch(agriExpertProvider);
+      final unsyncedCount = expertState.offlineRecords
+          .where((r) => !r.isSyncedToCloud)
+          .length;
+      final pendingConsults = expertState.consultations
+          .where((c) => c.status == ConsultationStatus.scheduled)
+          .length;
       return [
         _PriorityCard(
-          badgeLabel: 'HIGH PRIO',
-          badgeColor: const Color(0xFFDC2626),
-          title: '2 Pending Advisory Reports',
-          subtitle: 'Field diagnostics for Chiredzi East tomato growers',
-          buttonLabel: 'Start Report',
+          badgeLabel: 'OFFLINE SYNC',
+          badgeColor: const Color(0xFF2563EB),
+          title: 'Sync ${unsyncedCount > 0 ? unsyncedCount : 4} Offline Field Surveys',
+          subtitle: 'Local ward inspection records cached for Agritex national cloud',
+          buttonLabel: 'Sync Surveys',
+          onTap: () {
+            ref.read(expertExtensionTabProvider.notifier).state = 0;
+            notifier.setNavIndex(29);
+          },
+        ),
+        _PriorityCard(
+          badgeLabel: 'CONSULTATIONS',
+          badgeColor: const Color(0xFF16A34A),
+          title: 'Reply to ${pendingConsults > 0 ? pendingConsults : 3} Farmer Consultations',
+          subtitle: 'Active Mazowe Ward 4, 5 & Zvimba farmer visits & tele-agronomy',
+          buttonLabel: 'Open Consults',
           onTap: () => notifier.setNavIndex(2),
         ),
         _PriorityCard(
-          badgeLabel: 'CRITICAL',
+          badgeLabel: 'GIS RX PAD',
           badgeColor: const Color(0xFFEA580C),
-          title: '1 Critical Alert Raised',
-          subtitle: 'Solenoid Valve 2 pressure drop below 2.0 bar',
-          buttonLabel: 'Inspect Alert',
-          onTap: () => notifier.setNavIndex(7),
-        ),
-        _PriorityCard(
-          badgeLabel: 'HIGH DEMAND',
-          badgeColor: const Color(0xFF16A34A),
-          title: '3 Buyer Tomato Requests',
-          subtitle: 'High demand reported near your zone in Chiredzi',
-          buttonLabel: 'View Buyers',
-          onTap: () => notifier.setNavIndex(1),
-        ),
-        _PriorityCard(
-          badgeLabel: '92% DRAFT',
-          badgeColor: const Color(0xFF2563EB),
-          title: 'Resume Irrigation Schedule',
-          subtitle: 'East Block Maize draft schedule ready for review',
-          buttonLabel: 'Resume Draft',
-          onTap: () => notifier.setNavIndex(9),
+          title: 'Approve GIS Rx',
+          subtitle: 'Fall Armyworm Stage 3 prescription ready for Chinhoyi Ward 2',
+          buttonLabel: 'Review GIS Rx',
+          onTap: () {
+            ref.read(expertExtensionTabProvider.notifier).state = 1;
+            notifier.setNavIndex(29);
+          },
         ),
       ];
     }
